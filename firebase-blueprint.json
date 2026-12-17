@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "StudentRun": {
+      "title": "StudentRun",
+      "description": "Kết quả lượt chơi của học sinh (tên, lớp, số điểm, thành tích) gửi lên kho chung của giáo viên.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID của người nộp bài hoặc 'student_guest' đối với học sinh nộp không cần đăng nhập.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Họ và tên học sinh.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "className": {
+          "type": "string",
+          "description": "Tên lớp học của học sinh (ví dụ: 6A1).",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "score": {
+          "type": "integer",
+          "description": "Số điểm đạt được."
+        },
+        "correct": {
+          "type": "integer",
+          "description": "Số câu trả lời đúng."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Tổng số câu đã trả lời."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Chuỗi combo trả lời đúng liên tiếp cao nhất."
+        },
+        "achievement": {
+          "type": "string",
+          "description": "Danh hiệu thành tích đạt được.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "victory": {
+          "type": "boolean",
+          "description": "Trạng thái hoàn thành 24 câu và về đích."
+        },
+        "timeText": {
+          "type": "string",
+          "description": "Thời gian hiển thị dạng MM:SS.",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "syncedToDrive": {
+          "type": "boolean",
+          "description": "Trạng thái đã được giáo viên đồng bộ vào Google Drive của giáo viên."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian hệ thống khi học sinh nộp kết quả."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "className",
+        "score",
+        "correct",
+        "total",
+        "maxCombo",
+        "achievement",
+        "victory",
+        "timeText",
+        "syncedToDrive",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Tài khoản giáo viên có quyền quản trị toàn bộ danh sách học sinh và đồng bộ Google Drive.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/studentRuns/{runId}": {
+      "schema": { "$ref": "#/entities/StudentRun" },
+      "description": "Lưu trữ tên, lớp, số điểm và thành tích các lượt chơi của học sinh."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Danh sách giáo viên quản trị bảng điểm lớp."
+    }
+  }
+}

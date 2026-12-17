@@ -1,0 +1,6 @@
+{
+  "name": "Papercraft Studio",
+  "description": "Interactive pop-up papercraft skill workspace and live 3D/2D template viewer powered by xikhar/papercraft.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,3411 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Đua Đà Điểu Vượt Chướng Ngại Vật - Ngữ văn 6 Bài 4</title>
+    <!-- Tailwind CSS & Font Baloo 2 thân thiện, dễ đọc cho học sinh -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Chống cuộn trang, chống phóng to nhầm và tối ưu thao tác cảm ứng trên điện thoại */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: none;
+            font-family: 'Baloo 2', cursive, sans-serif;
+            background-color: #38bdf8;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Hiệu ứng nút bấm nổi 3D hoạt hình */
+        .btn-cartoon {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .btn-cartoon:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        /* Nút điều hướng cảm ứng (D-Pad) trên màn hình điện thoại */
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.88);
+            border: 3px solid #f59e0b;
+            box-shadow: 0 5px 0 #d97706, 0 8px 15px rgba(0,0,0,0.22);
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1.25rem;
+            transition: transform 0.06s ease, background-color 0.06s ease;
+            touch-action: none;
+        }
+
+        .dpad-btn:active, .dpad-btn.active {
+            transform: translateY(4px) scale(0.95);
+            background: #fef3c7;
+            box-shadow: 0 1px 0 #d97706;
+        }
+
+        /* Nút chọn chủ đề câu hỏi */
+        .topic-pill {
+            transition: all 0.15s ease;
+        }
+        .topic-pill.selected {
+            background: linear-gradient(to right, #f59e0b, #ea580c);
+            color: #ffffff;
+            border-color: #ffffff;
+            box-shadow: 0 3px 0 #9a3412;
+            transform: translateY(-1px);
+        }
+
+        /* Nút đáp án trắc nghiệm */
+        .quiz-option {
+            transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 4px 0 rgba(148, 163, 184, 0.45);
+        }
+        .quiz-option:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(148, 163, 184, 0.45);
+        }
+
+        @keyframes pulse-gentle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-pulse-gentle {
+            animation: pulse-gentle 1.8s infinite ease-in-out;
+        }
+
+        @keyframes pop-in {
+            0% { opacity: 0; transform: scale(0.88) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .modal-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .modal-scroll::-webkit-scrollbar-thumb {
+            background: rgba(217, 119, 6, 0.45);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Thanh trạng thái trên cùng (HUD) -->
+        <div class="absolute inset-x-0 top-0 p-2 sm:p-4 flex items-start justify-between gap-2 pointer-events-none z-10">
+            <!-- Bên trái: Cột máu (giảm dần theo thời gian) & Kỷ lục -->
+            <div class="flex flex-col gap-1.5 sm:gap-2">
+                <div id="hp-box" class="bg-white/95 backdrop-blur-sm border-2 border-rose-400 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex flex-col gap-1 min-w-[145px] sm:min-w-[185px]">
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold">
+                        <span class="text-rose-700 flex items-center gap-1">❤️ Cột máu</span>
+                        <span id="hp-text" class="text-slate-900">100%</span>
+                    </div>
+                    <div class="w-full h-3 sm:h-3.5 bg-slate-200 rounded-full overflow-hidden border border-slate-300">
+                        <div id="hp-bar" class="h-full w-full bg-gradient-to-r from-emerald-500 to-lime-500 transition-all duration-100"></div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="bg-amber-900/85 backdrop-blur-sm text-amber-100 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold shadow flex items-center gap-1">
+                        <span>🏆 Kỷ lục:</span>
+                        <span id="high-score-display" class="text-yellow-300 font-extrabold">0</span>
+                    </div>
+                    <div class="bg-sky-900/85 backdrop-blur-sm text-sky-100 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold shadow flex items-center gap-1">
+                        <span>📚 Đúng:</span>
+                        <span id="quiz-correct-display" class="text-emerald-300 font-extrabold">0/0</span>
+                    </div>
+                    <div id="combo-badge" class="hidden bg-gradient-to-r from-orange-500 to-rose-500 border border-yellow-200 text-white rounded-xl px-2.5 py-1 text-xs sm:text-sm font-extrabold shadow animate-pulse flex items-center gap-1">
+                        🔥 Combo x1
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ở giữa: Điểm số, Đồng hồ 5 phút & Tiến độ về đích -->
+            <div class="flex flex-col items-center gap-1">
+                <div class="flex items-center gap-1.5 sm:gap-2.5">
+                    <div class="bg-gradient-to-b from-amber-400 to-orange-500 border-2 border-white rounded-2xl px-3 py-1 sm:px-5 sm:py-1.5 shadow-lg text-center">
+                        <div class="text-[10px] sm:text-xs font-extrabold text-amber-950 uppercase tracking-wider leading-tight">Điểm</div>
+                        <div id="score-display" class="text-lg sm:text-2xl font-extrabold text-white drop-shadow leading-none">0</div>
+                    </div>
+                    <div id="timer-box" class="bg-slate-900/90 border-2 border-sky-300 rounded-2xl px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg text-center">
+                        <div class="text-[10px] sm:text-xs font-extrabold text-sky-200 uppercase tracking-wider leading-tight">Thời gian</div>
+                        <div id="timer-display" class="text-lg sm:text-2xl font-extrabold text-yellow-300 leading-none">06:00</div>
+                    </div>
+                </div>
+                <div class="bg-white/90 border border-amber-300 rounded-full px-3 py-0.5 shadow flex items-center gap-2 w-48 sm:w-64">
+                    <span class="text-[11px] font-extrabold text-amber-900 whitespace-nowrap">🏁 Đích:</span>
+                    <div class="relative flex-1 h-2.5 bg-amber-100 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full w-0 bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-500 transition-all duration-150"></div>
+                    </div>
+                    <span id="progress-text" class="text-[11px] font-extrabold text-emerald-700 whitespace-nowrap">0/24</span>
+                </div>
+                <div id="speed-badge" class="bg-emerald-600/95 text-white text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full shadow">
+                    Tốc độ: Cấp 1
+                </div>
+            </div>
+
+            <!-- Bên phải: Nút Âm thanh & Tạm dừng -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-sound" aria-label="Bật hoặc tắt âm thanh" class="btn-cartoon w-11 h-11 sm:w-12 sm:h-12 bg-white border-2 border-sky-400 rounded-2xl flex items-center justify-center text-xl sm:text-2xl text-sky-700 cursor-pointer">
+                    🔊
+                </button>
+                <button id="btn-pause" aria-label="Tạm dừng trò chơi" class="btn-cartoon w-11 h-11 sm:w-12 sm:h-12 bg-white border-2 border-amber-400 rounded-2xl flex items-center justify-center text-xl sm:text-2xl text-amber-700 cursor-pointer hidden">
+                    ⏸️
+                </button>
+            </div>
+        </div>
+
+        <!-- Cụm điều khiển cảm ứng trên màn hình (D-Pad cho điện thoại & máy tính bảng) -->
+        <div id="touch-controls" class="absolute inset-x-0 bottom-3 sm:bottom-5 px-4 sm:px-8 flex items-end justify-between pointer-events-none z-10 hidden">
+            <!-- Bên trái: Nút Tiến / Lùi -->
+            <div class="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+                <button id="ctrl-left" class="dpad-btn w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl font-extrabold" aria-label="Lùi lại">
+                    ◀
+                </button>
+                <button id="ctrl-right" class="dpad-btn w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl font-extrabold" aria-label="Tiến lên">
+                    ▶
+                </button>
+            </div>
+
+            <!-- Bên phải: Nút Chuyển làn Lên / Xuống -->
+            <div class="flex flex-col items-center gap-2.5 sm:gap-3 pointer-events-auto">
+                <button id="ctrl-up" class="dpad-btn w-16 h-14 sm:w-20 sm:h-16 text-2xl sm:text-3xl font-extrabold" aria-label="Lên làn trên">
+                    ▲
+                </button>
+                <button id="ctrl-down" class="dpad-btn w-16 h-14 sm:w-20 sm:h-16 text-2xl sm:text-3xl font-extrabold" aria-label="Xuống làn dưới">
+                    ▼
+                </button>
+            </div>
+        </div>
+
+        <!-- Màn hình Bắt Đầu (Start Overlay) -->
+        <div id="start-screen" class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 z-20">
+            <div class="bg-gradient-to-b from-amber-50 to-orange-100 border-4 border-amber-400 rounded-3xl max-w-xl w-full p-3.5 sm:px-6 sm:py-4 shadow-2xl text-center max-h-[94vh] overflow-y-auto modal-scroll animate-pop-in">
+                <div class="text-xs sm:text-sm font-extrabold text-amber-900 uppercase tracking-wide mb-1">
+                    🏫 Trường TH&amp;THCS Nguyễn Du
+                </div>
+                <div class="inline-block bg-emerald-600 text-white text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full mb-1.5 shadow">
+                    NGỮ VĂN 6 • BÀI 4: QUÊ HƯƠNG YÊU DẤU
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-extrabold text-amber-900 leading-tight mb-1.5">
+                    🦤 ĐUA ĐÀ ĐIỂU<br><span class="text-orange-600">VƯỢT CHƯỚNG NGẠI VẬT</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-amber-800 font-semibold mb-3">
+                    Tuyệt đối né mọi chướng ngại vật (chạm 1 lần phải chơi lại!), ăn sao &amp; lông vũ để giải đủ 24 câu Ngữ văn 6!
+                </p>
+
+                <!-- Nhập tên & lớp học sinh để lưu Bảng xếp hạng và Google Drive -->
+                <div class="bg-white/95 rounded-2xl p-2.5 border-2 border-amber-300 mb-2.5 text-left grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div class="sm:col-span-7 flex items-center gap-2">
+                        <label for="player-name-input" class="text-xs sm:text-sm font-extrabold text-amber-900 whitespace-nowrap">
+                            👤 Tên em:
+                        </label>
+                        <input
+                            id="player-name-input"
+                            type="text"
+                            maxlength="24"
+                            placeholder="Nhập họ tên..."
+                            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border-2 border-amber-200 focus:border-orange-500 focus:outline-none text-xs sm:text-sm font-bold text-slate-900 bg-amber-50/50"
+                        />
+                    </div>
+                    <div class="sm:col-span-5 flex items-center gap-2">
+                        <label for="player-class-input" class="text-xs sm:text-sm font-extrabold text-amber-900 whitespace-nowrap">
+                            🏫 Lớp:
+                        </label>
+                        <input
+                            id="player-class-input"
+                            type="text"
+                            maxlength="12"
+                            placeholder="VD: 6A1"
+                            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border-2 border-amber-200 focus:border-orange-500 focus:outline-none text-xs sm:text-sm font-bold text-slate-900 bg-amber-50/50"
+                        />
+                    </div>
+                </div>
+
+                <!-- Luật chơi & Cơ chế nâng cao ngắn gọn -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left mb-3">
+                    <div class="bg-white/90 rounded-2xl p-2.5 border-2 border-amber-200">
+                        <div class="font-extrabold text-amber-900 text-xs sm:text-sm mb-0.5">💥 Né Vật Cản (1 Lần = Chơi Lại)</div>
+                        <p class="text-xs text-slate-700 leading-snug">
+                            • Va chạm chướng ngại vật <b>dù chỉ 1 lần</b> sẽ thua ngay và buộc phải chơi lại!<br>
+                            • Ăn <b>⭐ Sao / 🪶 Lông vũ</b> để giải đủ <b>24/24 câu</b> mở cổng Đích!
+                        </p>
+                    </div>
+                    <div class="bg-white/90 rounded-2xl p-2.5 border-2 border-amber-200">
+                        <div class="font-extrabold text-amber-900 text-xs sm:text-sm mb-0.5">❤️ Sinh Tồn &amp; 🔥 Combo Siêu Tốc</div>
+                        <p class="text-xs text-slate-700 leading-snug">
+                            • Máu giảm dần khi chạy &amp; tụt khi đáp sai; ăn <b>🪙 Xu</b> &amp; <b>❤️ Tim</b> để hồi máu.<br>
+                            • Đúng <b>3 câu liên tiếp</b>: Kích hoạt <b>Đà Điểu Siêu Tốc</b> (x2 điểm)!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button id="btn-open-lb" type="button" class="btn-cartoon sm:w-44 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-extrabold text-base sm:text-lg rounded-2xl border-2 border-yellow-200 cursor-pointer">
+                        🏆 Bảng Xếp Hạng
+                    </button>
+                    <button id="btn-start" type="button" class="btn-cartoon animate-pulse-gentle flex-1 py-3 sm:py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-extrabold text-xl sm:text-2xl rounded-2xl border-2 border-emerald-200 cursor-pointer">
+                        🚀 BẮT ĐẦU ĐUA
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hộp thoại Câu Hỏi Trắc Nghiệm & Trạm Đọc Hiểu (Quiz Modal) -->
+        <div id="quiz-screen" class="absolute inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 z-30 hidden">
+            <div id="quiz-card" class="bg-white border-[3px] border-amber-400 rounded-2xl max-w-2xl w-full p-3 sm:p-4 shadow-2xl max-h-[95vh] overflow-y-auto modal-scroll animate-pop-in">
+                <!-- Header loại thử thách + Đồng hồ 15s -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                    <span id="quiz-badge" class="inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300">
+                        ⚠️ Thử thách vượt chướng ngại vật!
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <span id="quiz-topic-tag" class="text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">
+                            Tri thức Ngữ văn
+                        </span>
+                        <span id="quiz-timer-badge" class="text-[11px] sm:text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-600 text-white shadow">
+                            ⏱️ 15s
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Thanh đếm ngược 15 giây -->
+                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mb-1.5 border border-slate-300">
+                    <div id="quiz-timer-bar" class="h-full w-full bg-emerald-500 transition-all duration-100"></div>
+                </div>
+
+                <!-- Phần thưởng / Hình phạt gợi nhắc -->
+                <p id="quiz-stake-text" class="text-[11px] sm:text-xs font-semibold text-slate-600 mb-1.5 leading-tight">
+                    Trả lời ĐÚNG để giữ nguyên tim và nhận Khiên bảo vệ 3 giây!
+                </p>
+
+                <!-- Khung Trích đoạn bài học (Mở sẵn ở Trạm Đọc Hiểu hoặc bấm nút mở gợi ý) -->
+                <div id="quiz-excerpt-box" class="hidden bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 rounded-xl p-2 mb-1.5 text-left shadow-inner max-h-24 overflow-y-auto modal-scroll">
+                    <div id="quiz-excerpt-title" class="text-[11px] font-extrabold text-amber-900 uppercase tracking-wide mb-0.5 flex items-center gap-1">
+                        📖 Trích đoạn bài học Ngữ văn 6:
+                    </div>
+                    <p id="quiz-excerpt-text" class="text-[11px] sm:text-xs font-semibold text-amber-950 whitespace-pre-line leading-snug italic"></p>
+                </div>
+
+                <!-- Nút mở đoạn trích bài học cho câu hỏi thường -->
+                <div id="quiz-excerpt-btn-wrap" class="hidden mb-1.5">
+                    <button id="btn-show-excerpt" type="button" class="text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-colors">
+                        📖 Đọc lại đoạn trích bài học (Miễn phí: 2 lượt)
+                    </button>
+                </div>
+
+                <!-- Nội dung câu hỏi -->
+                <div class="bg-amber-50/90 border-2 border-amber-200 rounded-xl p-2.5 sm:p-3 mb-2">
+                    <p id="quiz-question-text" class="text-xs sm:text-base font-extrabold text-slate-900 leading-snug">
+                        Nội dung câu hỏi sẽ hiển thị tại đây...
+                    </p>
+                </div>
+
+                <!-- 4 Lựa chọn A, B, C, D -->
+                <div id="quiz-options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 mb-2">
+                    <!-- Các nút đáp án được sinh bằng JS -->
+                </div>
+
+                <!-- Khung giải thích sau khi chọn đáp án -->
+                <div id="quiz-feedback-box" class="hidden rounded-xl p-2 sm:p-2.5 mb-2 border-2 text-[11px] sm:text-xs">
+                    <div id="quiz-feedback-title" class="font-extrabold text-xs sm:text-sm mb-0.5 leading-tight"></div>
+                    <p id="quiz-explanation-text" class="leading-snug"></p>
+                </div>
+
+                <!-- Nút Tiếp tục đua -->
+                <button id="btn-quiz-continue" type="button" class="hidden btn-cartoon w-full py-2 sm:py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-sm sm:text-base rounded-xl cursor-pointer">
+                    🏃‍♂️ TIẾP TỤC ĐUA
+                </button>
+            </div>
+        </div>
+
+        <!-- Màn hình Bảng Xếp Hạng Lớp (Leaderboard Modal) -->
+        <div id="leaderboard-screen" class="absolute inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 z-30 hidden">
+            <div class="bg-gradient-to-b from-amber-50 to-white border-4 border-amber-400 rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto modal-scroll animate-pop-in">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-amber-900 flex items-center gap-2">
+                        🏆 BẢNG XẾP HẠNG LỚP
+                    </h2>
+                    <button id="btn-close-lb" type="button" class="btn-cartoon px-3 py-1 bg-slate-200 text-slate-800 font-extrabold rounded-xl text-sm cursor-pointer">
+                        ✖ Đóng
+                    </button>
+                </div>
+                <div id="leaderboard-modal-list" class="space-y-2 mb-4">
+                    <!-- Danh sách top tay đua -->
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btn-clear-lb" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">
+                        🗑️ Xóa bảng xếp hạng
+                    </button>
+                    <button id="btn-lb-play" type="button" class="btn-cartoon px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 text-white font-extrabold text-sm sm:text-base rounded-2xl cursor-pointer">
+                        🚀 Vào đua ngay
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Màn hình Tạm Dừng (Pause Overlay) -->
+        <div id="pause-screen" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-20 hidden">
+            <div class="bg-white border-4 border-amber-400 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl animate-pop-in">
+                <div class="text-4xl mb-2">⏸️</div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-900 mb-2">Đang Tạm Dừng</h2>
+                <p class="text-slate-600 text-sm sm:text-base mb-5">Nghỉ ngơi một chút rồi tiếp tục cuộc đua nhé!</p>
+                <div class="flex flex-col gap-3">
+                    <button id="btn-resume" class="btn-cartoon w-full py-3 bg-emerald-500 text-white font-extrabold text-lg sm:text-xl rounded-2xl cursor-pointer">
+                        ▶️ Tiếp tục chơi
+                    </button>
+                    <button id="btn-restart-pause" class="btn-cartoon w-full py-3 bg-orange-500 text-white font-extrabold text-lg sm:text-xl rounded-2xl cursor-pointer">
+                        🔄 Chơi lại từ đầu
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Màn hình Kết Thúc / Vinh Quang Về Đích (Game Over / Victory Overlay) -->
+        <div id="gameover-screen" class="absolute inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 z-20 hidden">
+            <div id="result-card" class="bg-gradient-to-b from-white to-amber-50 border-[3px] border-orange-400 rounded-2xl max-w-xl w-full p-3 sm:p-4 text-center shadow-2xl max-h-[95vh] overflow-y-auto modal-scroll animate-pop-in">
+                <div class="flex items-center justify-center gap-2 mb-0.5">
+                    <span id="gameover-emoji" class="text-2xl sm:text-3xl leading-none">🏆</span>
+                    <h2 id="gameover-title" class="text-lg sm:text-2xl font-extrabold text-orange-600 leading-tight">HOÀN THÀNH CHẶNG ĐUA!</h2>
+                </div>
+                <p id="encouragement-text" class="text-xs font-bold text-amber-900 mb-2 leading-snug">
+                    Cố gắng tuyệt vời! Hãy thử lại để phá kỷ lục nhé!
+                </p>
+
+                <div class="bg-amber-100/90 border-2 border-amber-300 rounded-xl p-1.5 sm:p-2 mb-2 grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                    <div>
+                        <div class="text-[10px] font-bold text-amber-800 uppercase">Điểm số</div>
+                        <div id="final-score" class="text-sm sm:text-base font-extrabold text-orange-600">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold text-amber-800 uppercase">Máu còn</div>
+                        <div id="final-hp" class="text-sm sm:text-base font-extrabold text-rose-600">100%</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold text-amber-800 uppercase">Thời gian</div>
+                        <div id="final-time" class="text-sm sm:text-base font-extrabold text-sky-700">00:00</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold text-amber-800 uppercase">Câu đúng</div>
+                        <div id="final-quiz-stats" class="text-sm sm:text-base font-extrabold text-emerald-600">0/0</div>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1">
+                        <div class="text-[10px] font-bold text-amber-800 uppercase">Combo Max</div>
+                        <div id="final-max-combo" class="text-sm sm:text-base font-extrabold text-purple-700">0</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-amber-900 mb-2">
+                    <span>🏆 Kỷ lục cao nhất: <span id="final-highscore" class="text-orange-600">0</span></span>
+                    <span id="new-record-badge" class="hidden bg-yellow-300 text-amber-950 font-extrabold text-[11px] py-0.5 px-2.5 rounded-full shadow">
+                        🎉 KỶ LỤC MỚI!
+                    </span>
+                </div>
+
+                <!-- Bảng xếp hạng Top 3 ngay trên màn hình kết thúc (ẩn khi va chạm vật cản để gọn tối đa) -->
+                <div id="gameover-lb-box" class="bg-white/95 border-2 border-amber-200 rounded-xl p-2 mb-2 text-left">
+                    <div class="text-[11px] font-extrabold text-amber-900 mb-1 flex items-center justify-between">
+                        <span>🏅 Bảng xếp hạng Top 3</span>
+                        <span id="current-player-tag" class="text-orange-600"></span>
+                    </div>
+                    <div id="gameover-lb-list" class="space-y-1 text-xs max-h-28 overflow-y-auto modal-scroll"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button id="btn-change-topic" class="btn-cartoon flex-1 py-2 sm:py-2.5 bg-sky-500 text-white font-extrabold text-sm sm:text-base rounded-xl cursor-pointer">
+                        🏠 Màn hình chính
+                    </button>
+                    <button id="btn-save-drive" class="btn-cartoon flex-1 py-2 sm:py-2.5 bg-emerald-600 text-white font-extrabold text-sm sm:text-base rounded-xl cursor-pointer">
+                        📤 Nộp kết quả
+                    </button>
+                    <button id="btn-restart" class="btn-cartoon flex-1 py-2 sm:py-2.5 px-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold text-sm sm:text-lg rounded-xl border-2 border-yellow-200 cursor-pointer">
+                        🔄 CHƠI LẠI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * NGÂN HÀNG 24 CÂU HỎI TRẮC NGHIỆM NGỮ VĂN 6 - BÀI 4: QUÊ HƯƠNG YÊU DẤU
+         * (Bám sát SGK Ngữ văn 6 Tập 1 - Bộ sách Chân trời sáng tạo)
+         * ============================================================================
+         */
+        const QUESTION_BANK = [
+            // --- NHÓM 1: TRI THỨC NGỮ VĂN (6 CÂU) ---
+            {
+                id: 1,
+                category: 'LUCBAT_CADAO',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Thể thơ lục bát truyền thống sắp xếp các dòng thơ theo quy tắc số tiếng như thế nào?',
+                options: [
+                    'A. Một dòng 6 tiếng và một dòng 8 tiếng luân phiên nhau',
+                    'B. Mỗi khổ gồm 4 dòng, mỗi dòng có 7 tiếng',
+                    'C. Mỗi khổ gồm 4 dòng, mỗi dòng có 5 tiếng',
+                    'D. Hai dòng 6 tiếng rồi đến hai dòng 8 tiếng'
+                ],
+                correct: 0,
+                explanation: 'Thơ lục bát (6 – 8) là thể thơ dân tộc mà các dòng thơ được sắp xếp thành từng cặp: một dòng sáu tiếng (lục) và một dòng tám tiếng (bát).'
+            },
+            {
+                id: 2,
+                category: 'LUCBAT_CADAO',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Quy luật gieo vần chuẩn của một cặp câu thơ lục bát (6 - 8) là gì?',
+                options: [
+                    'A. Tiếng cuối dòng 6 vần với tiếng cuối dòng 8',
+                    'B. Tiếng cuối dòng 6 vần với tiếng thứ 6 của dòng 8',
+                    'C. Tiếng thứ 4 dòng 6 vần với tiếng thứ 4 dòng 8',
+                    'D. Tiếng đầu dòng 6 vần với tiếng đầu dòng 8'
+                ],
+                correct: 1,
+                explanation: 'Trong thơ lục bát, tiếng cuối (tiếng thứ 6) của dòng lục vần với tiếng thứ 6 của dòng bát; tiếng cuối dòng bát lại vần với tiếng cuối dòng lục tiếp theo.'
+            },
+            {
+                id: 3,
+                category: 'LUCBAT_CADAO',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Về thanh điệu trong dòng bát (8 tiếng) của thơ lục bát, tiếng thứ 6 và tiếng thứ 8 có đặc điểm gì?',
+                options: [
+                    'A. Cả hai đều là thanh trắc',
+                    'B. Tiếng thứ 6 thanh trắc, tiếng thứ 8 thanh bằng',
+                    'C. Đều là thanh bằng, nhưng một tiếng thanh huyền thì tiếng kia thanh ngang',
+                    'D. Cả hai đều phải mang dấu sắc hoặc dấu hỏi'
+                ],
+                correct: 2,
+                explanation: 'Trong dòng bát, tiếng thứ 6 và thứ 8 đều thuộc thanh bằng, nhưng đối thanh nhau: nếu tiếng thứ 6 là thanh huyền thì tiếng thứ 8 là thanh ngang và ngược lại.'
+            },
+            {
+                id: 4,
+                category: 'LUCBAT_CADAO',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Thơ lục bát truyền thống thường ngắt nhịp như thế nào?',
+                options: [
+                    'A. Ngắt nhịp lẻ (1/2/3, 3/2/3)',
+                    'B. Ngắt nhịp chẵn (2/2/2, 2/4, 4/4,...)',
+                    'C. Chỉ ngắt nhịp 3/3 ở tất cả các dòng',
+                    'D. Không có quy luật ngắt nhịp'
+                ],
+                correct: 1,
+                explanation: 'Thơ lục bát thường ngắt nhịp chẵn như 2/2/2, 2/4 (ở dòng lục) và 4/4, 2/2/2/2 (ở dòng bát), tạo âm điệu nhịp nhàng, uyển chuyển.'
+            },
+            {
+                id: 5,
+                category: 'LUCBAT_CADAO',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Đặc điểm nào sau đây nhận diện đúng thể thơ "lục bát biến thể"?',
+                options: [
+                    'A. Giữ nguyên 6 - 8 tiếng nhưng không có vần',
+                    'B. Có sự biến đổi về số tiếng trong các dòng, cách gieo vần, phối thanh hoặc ngắt nhịp',
+                    'C. Chỉ dùng để viết về đề tài lịch sử',
+                    'D. Mỗi dòng thơ đều có 10 tiếng trở lên'
+                ],
+                correct: 1,
+                explanation: 'Lục bát biến thể không hoàn toàn tuân theo luật lục bát thông thường mà có sự biến đổi linh hoạt về số tiếng, cách gieo vần, phối thanh và ngắt nhịp.'
+            },
+            {
+                id: 6,
+                category: 'TIENGVIET',
+                tag: 'Tri thức Ngữ văn',
+                question: 'Biện pháp tu từ hoán dụ gọi tên sự vật, hiện tượng này bằng tên sự vật, hiện tượng khác dựa trên quan hệ gì?',
+                options: [
+                    'A. Quan hệ tương đồng (giống nhau)',
+                    'B. Quan hệ tương cận (gần gũi, đi liền với nhau)',
+                    'C. Quan hệ đối lập hoàn toàn',
+                    'D. Quan hệ nguyên nhân – kết quả ngẫu nhiên'
+                ],
+                correct: 1,
+                explanation: 'Hoán dụ dựa trên mối quan hệ tương cận (gần nhau) như bộ phận – toàn thể, vật chứa – vật được chứa, dấu hiệu – sự vật,... nhằm tăng sức gợi hình, gợi cảm.'
+            },
+
+            // --- NHÓM 2: CHÙM CA DAO VỀ QUÊ HƯƠNG ĐẤT NƯỚC (5 CÂU) ---
+            {
+                id: 7,
+                category: 'LUCBAT_CADAO',
+                tag: 'Chùm ca dao quê hương',
+                question: 'Bài ca dao "Gió đưa cành trúc la đà / Tiếng chuông Trấn Võ, canh gà Thọ Xương..." gợi nhắc vẻ đẹp vùng đất nào?',
+                options: [
+                    'A. Kinh thành Thăng Long – Hà Nội xưa',
+                    'B. Cố đô Huế mộng mơ',
+                    'C. Vùng núi Đông Bắc Lạng Sơn',
+                    'D. Đồng bằng sông Cửu Long'
+                ],
+                correct: 0,
+                explanation: 'Các địa danh đền Trấn Võ, huyện Thọ Xương, làng Yên Thái, Tây Hồ đều gắn liền với cảnh sắc cổ kính, thanh bình của Thăng Long – Hà Nội.'
+            },
+            {
+                id: 8,
+                category: 'LUCBAT_CADAO',
+                tag: 'Chùm ca dao quê hương',
+                question: 'Trong cụm từ "mặt gương Tây Hồ", tác giả dân gian đã sử dụng biện pháp tu từ nào?',
+                options: [
+                    'A. Nhân hóa',
+                    'B. Ẩn dụ',
+                    'C. Nói quá',
+                    'D. Điệp ngữ'
+                ],
+                correct: 1,
+                explanation: '"Mặt gương Tây Hồ" là hình ảnh ẩn dụ đặc sắc, ví mặt nước Hồ Tây phẳng lặng, trong xanh và sáng loáng như một tấm gương khổng lồ soi bóng mây trời.'
+            },
+            {
+                id: 9,
+                category: 'LUCBAT_CADAO',
+                tag: 'Chùm ca dao quê hương',
+                question: 'Những thắng cảnh nào được nhắc đến trong bài ca dao "Đường lên xứ Lạng bao xa..."?',
+                options: [
+                    'A. Đền Trấn Võ và làng Yên Thái',
+                    'B. Chợ Đông Ba và làng Vĩ Dạ',
+                    'C. Núi thành Lạng và sông Tam Cờ',
+                    'D. Ngã ba Sình và Đập Đá'
+                ],
+                correct: 2,
+                explanation: 'Hai dòng cuối bài ca dao mời gọi du khách chiêm ngưỡng vẻ đẹp sơn thủy hữu tình của Lạng Sơn: "Kìa núi thành Lạng, kìa sông Tam Cờ".'
+            },
+            {
+                id: 10,
+                category: 'LUCBAT_CADAO',
+                tag: 'Chùm ca dao quê hương',
+                question: 'Vì sao bài ca dao số 3 ("Đò từ Đông Ba, đò qua Đập Đá...") được xếp vào thể thơ lục bát biến thể?',
+                options: [
+                    'A. Vì cả bài chỉ có 2 dòng thơ',
+                    'B. Vì dòng đầu tiên có 8 tiếng ("Đò từ Đông Ba, đò qua Đập Đá") thay vì 6 tiếng',
+                    'C. Vì bài thơ không có bất kỳ vần điệu nào',
+                    'D. Vì bài thơ được viết theo thể tự do hiện đại'
+                ],
+                correct: 1,
+                explanation: 'Ở bài ca dao số 3, dòng mở đầu kéo dài thành 8 tiếng ("Đò từ Đông Ba, đò qua Đập Đá") và dòng thứ hai có 9 tiếng, tạo nhịp điệu bồng bềnh của con đò trên sông Hương.'
+            },
+            {
+                id: 11,
+                category: 'LUCBAT_CADAO',
+                tag: 'Chùm ca dao quê hương',
+                question: 'Bức tranh thiên nhiên xứ Huế trong bài ca dao số 3 hiện lên với vẻ đẹp như thế nào?',
+                options: [
+                    'A. Ồn ào, náo nhiệt cảnh buôn bán tấp nập',
+                    'B. Nên thơ, trầm lắng, mênh mang sông nước dưới ánh trăng chênh và tiếng hò xa vọng',
+                    'C. Hoang vu, hiểm trở với núi cao vực sâu',
+                    'D. Rực rỡ sắc hoa đào giữa tiết trời giá rét'
+                ],
+                correct: 1,
+                explanation: 'Hành trình con đò qua Đông Ba, Đập Đá, Vĩ Dạ, ngã ba Sình cùng "bóng ngả trăng chênh" và "tiếng hò xa vọng" gợi vẻ đẹp thơ mộng, sâu lắng, nặng tình nước non của Huế.'
+            },
+
+            // --- NHÓM 3: CHUYỆN CỔ NƯỚC MÌNH - LÂM THỊ MỸ DẠ (5 CÂU) ---
+            {
+                id: 12,
+                category: 'VANBAN',
+                tag: 'Chuyện cổ nước mình',
+                question: 'Bài thơ "Chuyện cổ nước mình" của nhà thơ Lâm Thị Mỹ Dạ được viết theo thể thơ nào?',
+                options: [
+                    'A. Thể thơ lục bát',
+                    'B. Thể thơ năm chữ',
+                    'C. Thể thơ bốn chữ',
+                    'D. Thể thơ bảy chữ'
+                ],
+                correct: 0,
+                explanation: 'Bài thơ "Chuyện cổ nước mình" viết theo thể thơ lục bát truyền thống, mang âm hưởng ngọt ngào, sâu lắng như lời ru và lời kể chuyện cổ tích.'
+            },
+            {
+                id: 13,
+                category: 'VANBAN',
+                tag: 'Chuyện cổ nước mình',
+                question: 'Hai dòng thơ "Ở hiền thì lại gặp hiền / Người ngay thì gặp người tiên độ trì" thể hiện triết lý gì của nhân dân?',
+                options: [
+                    'A. Ca ngợi sức mạnh thể chất phi thường',
+                    'B. Niềm tin vào sự công bằng: người sống nhân hậu, ngay thẳng sẽ được đền đáp xứng đáng',
+                    'C. Khuyên con người nên sống khép kín, tránh xa mọi người',
+                    'D. Đề cao sự giàu sang, phú quý hơn tình nghĩa'
+                ],
+                correct: 1,
+                explanation: 'Chuyện cổ dân gian luôn gửi gắm bài học đạo lý nhân hậu: ở hiền gặp lành, cái thiện và sự ngay thẳng luôn chiến thắng, được che chở.'
+            },
+            {
+                id: 14,
+                category: 'VANBAN',
+                tag: 'Chuyện cổ nước mình',
+                question: 'Hai câu thơ "Đẽo cày theo ý người ta / Sẽ thành khúc gỗ chẳng ra việc gì" khuyên chúng ta điều gì?',
+                options: [
+                    'A. Phải học nghề mộc thật giỏi',
+                    'B. Cần có chính kiến, lập trường vững vàng, biết chọn lọc khi nghe lời khuyên',
+                    'C. Không bao giờ được lắng nghe ý kiến của người khác',
+                    'D. Làm việc gì cũng nên bỏ dở giữa chừng'
+                ],
+                correct: 1,
+                explanation: 'Gợi nhắc truyện ngụ ngôn "Đẽo cày giữa đường", câu thơ nhắc nhở mỗi người cần giữ vững chính kiến, suy xét thấu đáo trước các ý kiến xung quanh.'
+            },
+            {
+                id: 15,
+                category: 'VANBAN',
+                tag: 'Chuyện cổ nước mình',
+                question: 'Dòng thơ "Thị thơm thì giấu người thơm" gợi liên tưởng trực tiếp đến câu chuyện cổ tích nào?',
+                options: [
+                    'A. Thạch Sanh',
+                    'B. Tấm Cám',
+                    'C. Cây tre trăm đốt',
+                    'D. Sọ Dừa'
+                ],
+                correct: 1,
+                explanation: 'Hình ảnh quả thị thơm cất giấu cô Tấm hiền lành, chăm chỉ bước ra giúp bà lão gợi nhắc trực tiếp đến truyện cổ tích "Tấm Cám".'
+            },
+            {
+                id: 16,
+                category: 'VANBAN',
+                tag: 'Chuyện cổ nước mình',
+                question: 'Vì sao nhà thơ khẳng định những câu chuyện cổ "Vẫn luôn mới mẻ rạng ngời lương tâm"?',
+                options: [
+                    'A. Vì các câu chuyện cổ mới được sáng tác gần đây',
+                    'B. Vì những bài học đạo lý, tình yêu thương và lương tri trong chuyện cổ có giá trị bền vững muôn đời',
+                    'C. Vì chuyện cổ luôn thay đổi cốt truyện mỗi ngày',
+                    'D. Vì chuyện cổ chỉ kể về những phép màu kỳ lạ'
+                ],
+                correct: 1,
+                explanation: 'Dù thời gian trôi qua, những giá trị nhân văn, lòng nhân ái và bài học làm người trong kho tàng chuyện cổ vẫn luôn soi sáng lương tâm mỗi thế hệ.'
+            },
+
+            // --- NHÓM 4: CÂY TRE VIỆT NAM - THÉP MỚI (4 CÂU) ---
+            {
+                id: 17,
+                category: 'VANBAN',
+                tag: 'Cây tre Việt Nam',
+                question: 'Văn bản "Cây tre Việt Nam" của nhà văn Thép Mới được viết vào năm 1955 với mục đích ban đầu là gì?',
+                options: [
+                    'A. Lời bình cho bộ phim tài liệu "Cây tre Việt Nam" của các nhà làm phim Ba Lan',
+                    'B. Thư gửi học sinh nhân ngày khai trường',
+                    'C. Truyện ngắn viết về một làng nghề đan lát',
+                    'D. Bài thơ ngợi ca chiến thắng Điện Biên Phủ'
+                ],
+                correct: 0,
+                explanation: 'Tác phẩm "Cây tre Việt Nam" (1955) vốn là lời bình giàu chất thơ của nhà văn Thép Mới cho bộ phim cùng tên do các nhà điện ảnh Ba Lan thực hiện.'
+            },
+            {
+                id: 18,
+                category: 'VANBAN',
+                tag: 'Cây tre Việt Nam',
+                question: 'Theo Thép Mới, cây tre mang những phẩm chất cao quý nào tượng trưng cho con người và dân tộc Việt Nam?',
+                options: [
+                    'A. Kiêu sa, lộng lẫy, ưa sống nơi giàu sang',
+                    'B. Thanh cao, giản dị, nhũn nhặn, ngay thẳng, thủy chung, can đảm',
+                    'C. Mềm yếu, dễ khuất phục trước gió bão',
+                    'D. Lạnh lùng, tách biệt khỏi đời sống con người'
+                ],
+                correct: 1,
+                explanation: 'Tác giả ca ngợi: "Cây tre xanh, nhũn nhặn, ngay thẳng, thủy chung, can đảm. Cây tre mang những đức tính của người hiền là tượng trưng cao quý của dân tộc Việt Nam."'
+            },
+            {
+                id: 19,
+                category: 'VANBAN',
+                tag: 'Cây tre Việt Nam',
+                question: 'Trong cuộc kháng chiến chống giặc ngoại xâm, hình ảnh nào của cây tre đã góp phần dựng nên "Thành đồng Tổ quốc"?',
+                options: [
+                    'A. Chiếc nôi tre và cối xay tre',
+                    'B. Chiếc gậy tầm vông và chông tre',
+                    'C. Sáo diều tre và que chuyền đánh chắt',
+                    'D. Chiếc giường tre và cổng chào thắng lợi'
+                ],
+                correct: 1,
+                explanation: '"Muôn đời biết ơn chiếc gậy tầm vông đã dựng nên Thành đồng Tổ quốc! Và sông Hồng bất khuất có cái chông tre" – tre trở thành vũ khí cùng nhân dân đánh giặc.'
+            },
+            {
+                id: 20,
+                category: 'VANBAN',
+                tag: 'Cây tre Việt Nam',
+                question: 'Những nét văn hóa, trò chơi dân gian nào gắn với cây tre được nhắc đến trong bài "Cây tre Việt Nam"?',
+                options: [
+                    'A. Đánh chắt bằng que tre, thả diều sáo tre, múa sạp tre, chơi đu tre',
+                    'B. Đua thuyền rồng, đấu vật, kéo co',
+                    'C. Ném còn, thổi khèn, nhảy dây',
+                    'D. Cờ tướng, ô ăn quan, bịt mắt bắt dê'
+                ],
+                correct: 0,
+                explanation: 'Tre gắn bó với tuổi thơ và văn hóa dân tộc qua que chuyền đánh chắt, cánh diều sáo tre vi vút lưng trời, điệu múa sạp rộn ràng và những chiếc đu tre.'
+            },
+
+            // --- NHÓM 5: THỰC HÀNH TIẾNG VIỆT (4 CÂU) ---
+            {
+                id: 21,
+                category: 'TIENGVIET',
+                tag: 'Từ đồng âm & đa nghĩa',
+                question: 'Hai từ "chín" trong câu tục ngữ "Một nghề cho chín còn hơn chín nghề" có mối quan hệ gì với nhau?',
+                options: [
+                    'A. Là từ đồng âm (giống nhau về âm nhưng nghĩa hoàn toàn khác nhau)',
+                    'B. Là từ đa nghĩa (các nghĩa có mối liên hệ với nhau)',
+                    'C. Là hai từ trái nghĩa',
+                    'D. Là hai từ láy tượng thanh'
+                ],
+                correct: 0,
+                explanation: '"Chín" (1) chỉ mức độ thuần thục, thấu đáo; "chín" (2) chỉ số lượng (số 9). Hai từ phát âm giống nhau nhưng nghĩa không liên quan nên là từ đồng âm.'
+            },
+            {
+                id: 22,
+                category: 'TIENGVIET',
+                tag: 'Từ đồng âm & đa nghĩa',
+                question: 'Từ "trái" trong các câu SGK: "Cây xoài trước sân nhà em có rất nhiều trái", "một trái bóng", "một trái núi" là hiện tượng gì?',
+                options: [
+                    'A. Từ đồng âm',
+                    'B. Từ đa nghĩa (các nghĩa có liên quan dựa trên nét tương đồng về hình khối tròn/nhô cao)',
+                    'C. Từ mượn tiếng Hán',
+                    'D. Biện pháp nói giảm nói tránh'
+                ],
+                correct: 1,
+                explanation: 'Từ nghĩa gốc là quả cây ("nhiều trái"), từ "trái" mở rộng nghĩa để chỉ vật có hình cầu ("trái bóng") hay khối đất đá nhô cao ("trái núi") nên là từ đa nghĩa.'
+            },
+            {
+                id: 23,
+                category: 'TIENGVIET',
+                tag: 'Biện pháp Hoán dụ',
+                question: 'Trong câu "Suốt một đời người, từ thuở lọt lòng trong chiếc nôi tre, đến khi nhắm mắt xuôi tay, nằm trên giường tre...", "chiếc nôi tre" và "giường tre" dùng phép hoán dụ chỉ điều gì?',
+                options: [
+                    'A. Chỉ các đồ vật làm bằng gỗ quý',
+                    'B. Chỉ hai dấu mốc mở đầu và kết thúc cả cuộc đời con người gắn bó với tre',
+                    'C. Chỉ sự giàu có của người nông dân',
+                    'D. Chỉ vẻ đẹp của thiên nhiên rừng núi'
+                ],
+                correct: 1,
+                explanation: '"Chiếc nôi tre" (thuở lọt lòng) và "giường tre" (khi nhắm mắt xuôi tay) là hình ảnh hoán dụ tiêu biểu cho trọn vẹn một đời người từ lúc sinh ra đến khi qua đời.'
+            },
+            {
+                id: 24,
+                category: 'TIENGVIET',
+                tag: 'Nghĩa của từ & Thành ngữ',
+                question: 'Thành ngữ "Tre già măng mọc" được nhắc đến trong bài "Cây tre Việt Nam" mang ý nghĩa gì?',
+                options: [
+                    'A. Cây tre sống rất lâu năm mới ra măng',
+                    'B. Sự tiếp nối liên tục giữa các thế hệ: thế hệ trước đi qua, thế hệ sau lớn lên kế tục truyền thống',
+                    'C. Mùa xuân đến thì cây cối đâm chồi nảy lộc',
+                    'D. Người lớn tuổi cần chăm sóc vườn tre'
+                ],
+                correct: 1,
+                explanation: '"Tre già măng mọc" ca ngợi quy luật tiếp nối bền vững của dân tộc: lớp cha anh đi trước, thế hệ măng non (thiếu nhi) tiếp bước dựng xây đất nước.'
+            }
+        ];
+
+        // Trích đoạn SGK Ngữ văn 6 Bài 4 gắn với từng câu hỏi để học sinh bấm đọc lại bài
+        const QUESTION_EXCERPTS = {
+            1: 'Thể thơ lục bát: mỗi cặp gồm một dòng sáu tiếng (dòng lục) và một dòng tám tiếng (dòng bát) luân phiên nhau.',
+            2: 'Ví dụ lục bát chuẩn:\n"Gió đưa cành trúc la đà (6)\nTiếng chuông Trấn Võ, canh gà Thọ Xương (8)\nMịt mù khói tỏa ngàn sương (6)\nNhịp chày Yên Thái, mặt gương Tây Hồ (8)."',
+            3: 'Quan sát thanh điệu tiếng 6 & tiếng 8 trong dòng bát:\n"Tiếng chuông Trấn Võ, canh gà (B-huyền) Thọ Xương (B-ngang)\nNhịp chày Yên Thái, mặt gương (B-ngang) Tây Hồ (B-huyền)."',
+            4: 'Ngắt nhịp thơ lục bát:\n"Gió đưa / cành trúc / la đà (2/2/2)\nTiếng chuông Trấn Võ, / canh gà Thọ Xương (4/4)."',
+            5: 'Ví dụ lục bát biến thể:\n"Đò từ Đông Ba, đò qua Đập Đá (8 tiếng)\nĐò về Vĩ Dạ, thẳng ngã ba Sình (9 tiếng)\nLờ đờ bóng ngả trăng chênh (6 tiếng)\nTiếng hò xa vọng, nặng tình nước non (8 tiếng)."',
+            6: 'Ví dụ hoán dụ trong SGK:\n"Áo chàm đưa buổi phân li\nCầm tay nhau biết nói gì hôm nay"\n(Tố Hữu – "Áo chàm" chỉ người dân Việt Bắc dựa trên quan hệ gần gũi giữa trang phục và người mặc).',
+            7: '"Gió đưa cành trúc la đà\nTiếng chuông Trấn Võ, canh gà Thọ Xương\nMịt mù khói tỏa ngàn sương\nNhịp chày Yên Thái, mặt gương Tây Hồ."',
+            8: '"Mịt mù khói tỏa ngàn sương\nNhịp chày Yên Thái, mặt gương Tây Hồ."',
+            9: '"Đường lên xứ Lạng bao xa?\nCách một trái núi với ba quãng đồng.\nAi ơi, đứng lại mà trông:\nKìa núi thành Lạng, kìa sông Tam Cờ."',
+            10: '"Đò từ Đông Ba, đò qua Đập Đá\nĐò về Vĩ Dạ, thẳng ngã ba Sình\nLờ đờ bóng ngả trăng chênh\nTiếng hò xa vọng, nặng tình nước non."',
+            11: '"Đò về Vĩ Dạ, thẳng ngã ba Sình\nLờ đờ bóng ngả trăng chênh\nTiếng hò xa vọng, nặng tình nước non."',
+            12: '"Tôi yêu chuyện cổ nước tôi\nVừa nhân hậu lại tuyệt vời sâu xa\nThương người rồi mới thương ta\nYêu nhau dù mấy cách xa cũng tìm."',
+            13: '"Ở hiền thì lại gặp hiền\nNgười ngay thì gặp người tiên độ trì\nMang theo chuyện cổ tôi đi\nNghe trong cuộc sống thầm thì tiếng xưa."',
+            14: '"Đời cha ông với đời tôi\nNhư con sông với chân trời đã xa\nChỉ còn chuyện cổ thiết tha\nCho tôi nhận mặt ông cha của mình.\nĐẽo cày theo ý người ta\nSẽ thành khúc gỗ chẳng ra việc gì."',
+            15: '"Thị thơm thì giấu người thơm\nChăm làm thì được áo cơm cửa nhà."',
+            16: '"Tôi nghe chuyện cổ thầm thì\nLời cha ông dạy cũng vì đời sau.\n... Nhưng bao chuyện cổ trên đời\nVẫn luôn mới mẻ rạng ngời lương tâm."',
+            17: '"Cây tre Việt Nam" (1955) – Thép Mới:\n"Cây tre là người bạn thân của nông dân Việt Nam, bạn thân của nhân dân Việt Nam... Dưới bóng tre của ngàn xưa, thấp thoáng mái đình mái chùa cổ kính."',
+            18: '"Cây tre xanh, nhũn nhặn, ngay thẳng, thủy chung, can đảm. Cây tre mang những đức tính của người hiền là tượng trưng cao quý của dân tộc Việt Nam."',
+            19: '"Gậy tre, chông tre chống lại sắt thép của quân thù. Tre xung phong vào xe tăng, đại bác. Tre giữ làng, giữ nước, giữ mái nhà tranh, giữ đồng lúa chín. Muôn đời biết ơn chiếc gậy tầm vông đã dựng nên Thành đồng Tổ quốc!"',
+            20: '"Thuở nhỏ không có gì ngoài que chuyền đánh chắt bằng tre... Rồi khi lớn lên: cánh diều sáo tre vi vút lưng trời, nhịp múa sạp rộn ràng, chiếc đu tre ngày hội."',
+            21: 'Câu tục ngữ:\n"Một nghề cho chín còn hơn chín nghề."\n(Chín 1: thuần thục, giỏi giang; Chín 2: số lượng 9).',
+            22: 'Các câu trong SGK (tr. 93):\na. Cây xoài trước sân nhà em có rất nhiều trái.\nb. Bố vừa mua cho em một trái bóng.\nc. Cách một trái núi với ba quãng đồng.',
+            23: '"Suốt một đời người, từ thuở lọt lòng trong chiếc nôi tre, đến khi nhắm mắt xuôi tay, nằm trên giường tre, tre với mình, sống có nhau, chết có nhau, chung thủy."',
+            24: '"Tre già măng mọc... Nhạc của trúc, nhạc của tre là khúc nhạc của đồng quê. Tre, anh hùng lao động! Tre, anh hùng chiến đấu!"'
+        };
+
+        // 4 Trạm Đọc Hiểu có trích đoạn bài học (xuất hiện ở mốc 50% và 88% đường đua)
+        const READING_STATIONS = [
+            {
+                id: 'st_cadao_hanoi',
+                category: 'LUCBAT_CADAO',
+                title: 'Trạm Đọc Hiểu: Vẻ đẹp Kinh thành xưa',
+                excerpt: '"Gió đưa cành trúc la đà\nTiếng chuông Trấn Võ, canh gà Thọ Xương\nMịt mù khói tỏa ngàn sương\nNhịp chày Yên Thái, mặt gương Tây Hồ."',
+                questions: [
+                    {
+                        tag: 'Đọc hiểu Ca dao',
+                        question: 'Theo đoạn ca dao trên, những âm thanh và hình ảnh nào gợi nhịp sống thanh bình buổi sớm ở Thăng Long?',
+                        options: [
+                            'A. Tiếng chuông Trấn Võ, tiếng gà gáy Thọ Xương và nhịp chày giã dó Yên Thái',
+                            'B. Tiếng còi tàu hỏa và tiếng rao hàng ngoài bến cảng',
+                            'C. Tiếng sóng biển vỗ bờ và tiếng sáo diều vi vút',
+                            'D. Tiếng trống hội làng và tiếng hò trên sông Hương'
+                        ],
+                        correct: 0,
+                        explanation: 'Đoạn ca dao nhắc đến tiếng chuông đền Trấn Võ, canh gà huyện Thọ Xương và nhịp chày làm giấy làng Yên Thái hòa quyện trong làn sương sớm.'
+                    },
+                    {
+                        tag: 'Nghệ thuật Ca dao',
+                        question: 'Trong bài ca dao trên, tiếng "Xương" (dòng 2) gieo vần với tiếng nào ở dòng 3?',
+                        options: [
+                            'A. Tiếng "Mù"',
+                            'B. Tiếng "Khói"',
+                            'C. Tiếng "Sương"',
+                            'D. Tiếng "Ngàn"'
+                        ],
+                        correct: 2,
+                        explanation: 'Theo luật vần lục bát, tiếng cuối dòng bát ("Xương") hiệp vần với tiếng cuối dòng lục tiếp theo ("sương").'
+                    }
+                ]
+            },
+            {
+                id: 'st_cadao_hue',
+                category: 'LUCBAT_CADAO',
+                title: 'Trạm Đọc Hiểu: Sông nước Xứ Huế',
+                excerpt: '"Đò từ Đông Ba, đò qua Đập Đá\nĐò về Vĩ Dạ, thẳng ngã ba Sình\nLờ đờ bóng ngả trăng chênh\nTiếng hò xa vọng, nặng tình nước non."',
+                questions: [
+                    {
+                        tag: 'Đọc hiểu Ca dao',
+                        question: 'Con đò trong bài ca dao đã đi qua lần lượt những địa danh nào của xứ Huế?',
+                        options: [
+                            'A. Trấn Võ, Thọ Xương, Yên Thái, Tây Hồ',
+                            'B. Đông Ba, Đập Đá, Vĩ Dạ, ngã ba Sình',
+                            'C. Núi thành Lạng, sông Tam Cờ, ba quãng đồng',
+                            'D. Sông Hồng, đồng lúa chín, mái đình cổ kính'
+                        ],
+                        correct: 1,
+                        explanation: 'Hai dòng đầu miêu tả hành trình con đò xuôi ngược qua các địa danh nổi tiếng của Huế: Đông Ba → Đập Đá → Vĩ Dạ → ngã ba Sình.'
+                    },
+                    {
+                        tag: 'Cảm nhận Ca dao',
+                        question: 'Chi tiết "Tiếng hò xa vọng, nặng tình nước non" gợi cảm xúc gì cho người đọc?',
+                        options: [
+                            'A. Nỗi sợ hãi trước cảnh đêm tối hoang vắng',
+                            'B. Sự vội vã, hối hả của cảnh buôn bán tấp nập',
+                            'C. Tình yêu tha thiết, sâu lắng và gắn bó với quê hương đất nước',
+                            'D. Niềm vui rộn ràng của ngày hội múa sạp'
+                        ],
+                        correct: 2,
+                        explanation: 'Âm thanh câu hò xứ Huế vang vọng trong đêm trăng kết tinh tình cảm thủy chung, sâu nặng với quê hương đất nước.'
+                    }
+                ]
+            },
+            {
+                id: 'st_chuyenco',
+                category: 'VANBAN',
+                title: 'Trạm Đọc Hiểu: Chuyện cổ nước mình',
+                excerpt: '"Tôi yêu chuyện cổ nước tôi\nVừa nhân hậu lại tuyệt vời sâu xa\nThương người rồi mới thương ta\nYêu nhau dù mấy cách xa cũng tìm\nỞ hiền thì lại gặp hiền\nNgười ngay thì gặp người tiên độ trì."',
+                questions: [
+                    {
+                        tag: 'Đọc hiểu Thơ',
+                        question: 'Trong đoạn trích, hai phẩm chất nổi bật nhất của kho tàng "chuyện cổ nước tôi" là gì?',
+                        options: [
+                            'A. Hào hùng và bi tráng',
+                            'B. Nhân hậu và sâu xa',
+                            'C. Hài hước và châm biếm',
+                            'D. Kỳ bí và rùng rợn'
+                        ],
+                        correct: 1,
+                        explanation: 'Ngay câu thơ thứ hai, Lâm Thị Mỹ Dạ khẳng định chuyện cổ nước ta "Vừa nhân hậu lại tuyệt vời sâu xa".'
+                    },
+                    {
+                        tag: 'Đạo lý dân gian',
+                        question: 'Câu thơ "Thương người rồi mới thương ta" nhắc nhở điều gì trong cách sống?',
+                        options: [
+                            'A. Luôn đặt lợi ích bản thân lên hàng đầu',
+                            'B. Phải biết quan tâm, sẻ chia, yêu thương người khác trước khi nghĩ cho riêng mình',
+                            'C. Chỉ nên giúp đỡ những người ở gần nhà mình',
+                            'D. Không cần phải tự chăm sóc bản thân'
+                        ],
+                        correct: 1,
+                        explanation: 'Đó là truyền thống nhân ái, vị tha của dân tộc Việt Nam: biết yêu thương, đùm bọc đồng bào trước khi nghĩ cho bản thân.'
+                    }
+                ]
+            },
+            {
+                id: 'st_caytre',
+                category: 'VANBAN',
+                title: 'Trạm Đọc Hiểu: Cây tre Việt Nam',
+                excerpt: '"Bóng tre trùm lên âu yếm làng, bản, xóm, thôn. Dưới bóng tre của ngàn xưa, thấp thoáng mái đình mái chùa cổ kính. Dưới bóng tre xanh, ta gìn giữ một nền văn hóa lâu đời. Dưới bóng tre xanh, đã từ lâu đời, người dân cày Việt Nam dựng nhà, dựng cửa, vỡ ruộng, khai hoang. Tre ăn ở với người, đời đời, kiếp kiếp."',
+                questions: [
+                    {
+                        tag: 'Đọc hiểu Ký',
+                        question: 'Trong đoạn trích của Thép Mới, điệp ngữ "Dưới bóng tre..." được lặp lại nhiều lần nhằm nhấn mạnh điều gì?',
+                        options: [
+                            'A. Cây tre chỉ mọc quanh mái đình, mái chùa',
+                            'B. Sự che chở, gắn bó lâu bền của cây tre với mọi mặt đời sống và văn hóa dân tộc',
+                            'C. Tre mọc rất nhanh và có tán lá rậm rạp',
+                            'D. Người dân chỉ dùng tre để làm nhà ở'
+                        ],
+                        correct: 1,
+                        explanation: 'Điệp ngữ "Dưới bóng tre..." tạo nhịp điệu tha thiết, khẳng định tre luôn che chở và đồng hành cùng văn hóa, lao động của người Việt từ ngàn xưa.'
+                    },
+                    {
+                        tag: 'Biện pháp tu từ',
+                        question: 'Cụm từ "Bóng tre trùm lên âu yếm" và "Tre ăn ở với người" sử dụng biện pháp tu từ nào?',
+                        options: [
+                            'A. Nhân hóa',
+                            'B. Nói quá',
+                            'C. So sánh',
+                            'D. Chơi chữ'
+                        ],
+                        correct: 0,
+                        explanation: 'Tác giả dùng từ ngữ chỉ tình cảm, hành động của con người ("âu yếm", "ăn ở với người") để miêu tả cây tre – đó là phép nhân hóa sinh động.'
+                    }
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API) - KHÔNG CẦN FILE ÂM THANH NGOÀI
+         * ============================================================================
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            playMove() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(260, now);
+                    osc.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } catch (e) {}
+            }
+
+            playCollect(isShield = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = isShield ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+                    notes.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+
+                        gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.06 + 0.16);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.06);
+                        osc.stop(now + idx * 0.06 + 0.16);
+                    });
+                } catch (e) {}
+            }
+
+            playQuizPop() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } catch (e) {}
+            }
+
+            playCorrect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+
+                        gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.07 + 0.2);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.07);
+                        osc.stop(now + idx * 0.07 + 0.2);
+                    });
+                } catch (e) {}
+            }
+
+            playHit() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.28);
+
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } catch (e) {}
+            }
+
+            playShieldBlock() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } catch (e) {}
+            }
+
+            playGameOver() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [392, 349.23, 329.63, 261.63];
+                    notes.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                        gain.gain.setValueAtTime(0.18, now + idx * 0.14);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.14 + 0.22);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.14);
+                        osc.stop(now + idx * 0.14 + 0.22);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * ============================================================================
+         * KHỞI TẠO BIẾN TOÀN CỤC VÀ DOM ELEMENTS
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundManager();
+
+        const hpBox = document.getElementById('hp-box');
+        const hpBar = document.getElementById('hp-bar');
+        const hpText = document.getElementById('hp-text');
+        const scoreDisplay = document.getElementById('score-display');
+        const timerBox = document.getElementById('timer-box');
+        const timerDisplay = document.getElementById('timer-display');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const highScoreDisplay = document.getElementById('high-score-display');
+        const quizCorrectDisplay = document.getElementById('quiz-correct-display');
+        const comboBadge = document.getElementById('combo-badge');
+        const speedBadge = document.getElementById('speed-badge');
+        const touchControls = document.getElementById('touch-controls');
+
+        const startScreen = document.getElementById('start-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const leaderboardScreen = document.getElementById('leaderboard-screen');
+
+        const playerNameInput = document.getElementById('player-name-input');
+        const playerClassInput = document.getElementById('player-class-input');
+        const btnOpenLb = document.getElementById('btn-open-lb');
+        const btnCloseLb = document.getElementById('btn-close-lb');
+        const btnClearLb = document.getElementById('btn-clear-lb');
+        const btnLbPlay = document.getElementById('btn-lb-play');
+        const leaderboardModalList = document.getElementById('leaderboard-modal-list');
+        const gameoverLbBox = document.getElementById('gameover-lb-box');
+        const gameoverLbList = document.getElementById('gameover-lb-list');
+        const currentPlayerTag = document.getElementById('current-player-tag');
+        const finalMaxComboEl = document.getElementById('final-max-combo');
+
+        const btnStart = document.getElementById('btn-start');
+        const btnSound = document.getElementById('btn-sound');
+        const btnPause = document.getElementById('btn-pause');
+        const btnResume = document.getElementById('btn-resume');
+        const btnRestartPause = document.getElementById('btn-restart-pause');
+        const btnRestart = document.getElementById('btn-restart');
+        const btnSaveDrive = document.getElementById('btn-save-drive');
+        const btnChangeTopic = document.getElementById('btn-change-topic');
+
+        // Phần tử hộp thoại Quiz & Trạm đọc hiểu
+        const quizBadge = document.getElementById('quiz-badge');
+        const quizTopicTag = document.getElementById('quiz-topic-tag');
+        const quizTimerBadge = document.getElementById('quiz-timer-badge');
+        const quizTimerBar = document.getElementById('quiz-timer-bar');
+        const quizStakeText = document.getElementById('quiz-stake-text');
+        const quizExcerptBox = document.getElementById('quiz-excerpt-box');
+        const quizExcerptTitle = document.getElementById('quiz-excerpt-title');
+        const quizExcerptText = document.getElementById('quiz-excerpt-text');
+        const quizExcerptBtnWrap = document.getElementById('quiz-excerpt-btn-wrap');
+        const btnShowExcerpt = document.getElementById('btn-show-excerpt');
+        const quizQuestionText = document.getElementById('quiz-question-text');
+        const quizOptionsContainer = document.getElementById('quiz-options-container');
+        const quizFeedbackBox = document.getElementById('quiz-feedback-box');
+        const quizFeedbackTitle = document.getElementById('quiz-feedback-title');
+        const quizExplanationText = document.getElementById('quiz-explanation-text');
+        const btnQuizContinue = document.getElementById('btn-quiz-continue');
+
+        // Phần tử Game Over / Victory
+        const resultCard = document.getElementById('result-card');
+        const gameoverEmoji = document.getElementById('gameover-emoji');
+        const gameoverTitle = document.getElementById('gameover-title');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalHpEl = document.getElementById('final-hp');
+        const finalTimeEl = document.getElementById('final-time');
+        const finalQuizStatsEl = document.getElementById('final-quiz-stats');
+        const finalHighscoreEl = document.getElementById('final-highscore');
+        const newRecordBadge = document.getElementById('new-record-badge');
+        const encouragementText = document.getElementById('encouragement-text');
+
+        // Hằng số thời gian 6 phút (360 giây), đủ 24 câu hỏi mới về đích & 15 giây mỗi câu
+        const TOTAL_RACE_TIME = 360;
+        const TOTAL_REQUIRED_QUESTIONS = QUESTION_BANK.length;
+        const QUIZ_TIME_LIMIT = 15.0;
+        const LB_STORAGE_KEY = 'ostrich_race_nv6_b4_leaderboard';
+        const PLAYER_NAME_KEY = 'ostrich_race_nv6_b4_name';
+
+        // Trạng thái game: 'START', 'PLAYING', 'PAUSED', 'QUIZ', 'GAMEOVER'
+        let gameState = 'START';
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Kỷ lục, Tên & Lớp học sinh
+        const PLAYER_CLASS_KEY = 'ostrich_race_nv6_b4_class';
+        let highScore = 0;
+        let playerName = '';
+        let playerClass = '';
+        let lastRacePayload = null;
+        try {
+            highScore = parseInt(localStorage.getItem('ostrich_race_nv6_b4_hs') || '0', 10) || 0;
+            const savedName = localStorage.getItem(PLAYER_NAME_KEY);
+            if (savedName && savedName.trim() && savedName.trim() !== 'Tay đua Nhí') {
+                playerName = savedName.trim();
+                playerNameInput.value = playerName;
+            } else if (savedName && savedName.trim() === 'Tay đua Nhí') {
+                localStorage.removeItem(PLAYER_NAME_KEY);
+            }
+            const savedClass = localStorage.getItem(PLAYER_CLASS_KEY);
+            if (savedClass && savedClass.trim()) {
+                playerClass = savedClass.trim();
+                playerClassInput.value = playerClass;
+            }
+        } catch (e) {
+            highScore = 0;
+        }
+        highScoreDisplay.textContent = highScore;
+
+        // Quản lý ngân hàng câu hỏi, Trạm đọc hiểu, Combo & Đồng hồ 15s
+        let selectedTopic = 'ALL';
+        let remainingQuestions = [];
+        let activeQuizContext = null;
+        let quizStats = { total: 0, correct: 0 };
+        let comboCount = 0;
+        let maxCombo = 0;
+        let freeExcerptsLeft = 2;
+        let checkpointsTriggered = { half: false, final: false };
+        let stationQueue = [];
+        let activeStationState = null; // { station, qIndex, stationCorrect }
+        let quizTimerRemaining = QUIZ_TIME_LIMIT;
+        let quizTimerLastTs = 0;
+        let quizTimerRaf = null;
+
+        // Thông số đường đua 4 làn
+        const NUM_LANES = 4;
+        let trackTop = 0;
+        let trackBottom = 0;
+        let laneHeight = 0;
+        // Nhân vật chính: Học sinh cưỡi đà điểu (Cột máu tối đa 100%, giảm dần khi chạy)
+        const HP_DRAIN_BASE = 3.0;
+        const player = {
+            lane: 1,
+            targetY: 0,
+            y: 0,
+            xRatio: 0.18,
+            x: 0,
+            hp: 100,
+            maxHp: 100,
+            invincibleTimer: 0,
+            shieldTimer: 0,
+            turboTimer: 0,
+            runCycle: 0,
+            tiltAngle: 0
+        };
+
+        // Các mảng thực thể & môi trường
+        let obstacles = [];
+        let collectibles = [];
+        let particles = [];
+        let fireworks = [];
+        let floatingTexts = [];
+        let clouds = [];
+        let hills = [];
+        let bambooClusters = [];
+
+        // Tiến trình, thời gian 5 phút & tốc độ
+        let score = 0;
+        let timeRemaining = TOTAL_RACE_TIME;
+        let distanceTraveled = 0;
+        let baseSpeed = 320;
+        let currentSpeed = 320;
+        let speedLevel = 1;
+        let spawnTimer = 0;
+        let collectibleTimer = 1.4;
+        let quizItemTimer = 3.8;
+        let timeSinceLastQuiz = 0;
+        let finishLineRemaining = null;
+        let roadScroll = 0;
+        let screenShake = 0;
+        let lastTime = 0;
+
+        const keysHeld = {
+            left: false,
+            right: false
+        };
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ NGÂN HÀNG 24 CÂU HỎI NGẪU NHIÊN KHÔNG TRÙNG LẶP
+         * ============================================================================
+         */
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function refillQuestionPool() {
+            remainingQuestions = shuffleArray([...QUESTION_BANK]);
+        }
+
+        function drawNextQuestion() {
+            if (remainingQuestions.length === 0) {
+                refillQuestionPool();
+            }
+            return remainingQuestions.pop();
+        }
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ BẢNG XẾP HẠNG LỚP (LOCALSTORAGE)
+         * ============================================================================
+         */
+        function loadLeaderboard() {
+            try {
+                const raw = localStorage.getItem(LB_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(parsed)) return [];
+                return parsed.map(item => ({
+                    ...item,
+                    name: (!item.name || item.name === 'Tay đua Nhí') ? 'Học sinh' : item.name
+                }));
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveRunToLeaderboard(entry) {
+            const list = loadLeaderboard();
+            list.push(entry);
+            list.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                if (b.victory !== a.victory) return (b.victory ? 1 : 0) - (a.victory ? 1 : 0);
+                return b.correct - a.correct;
+            });
+            const trimmed = list.slice(0, 8);
+            try {
+                localStorage.setItem(LB_STORAGE_KEY, JSON.stringify(trimmed));
+            } catch (e) {}
+            return trimmed;
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        function renderLeaderboardList(container, limit = 8, highlightRunId = null) {
+            const list = loadLeaderboard().slice(0, limit);
+            if (list.length === 0) {
+                container.innerHTML = '<div class="text-center text-slate-500 py-3 font-semibold text-xs sm:text-sm">Chưa có tay đua nào ghi danh. Hãy là người đầu tiên lập kỷ lục!</div>';
+                return;
+            }
+            const medals = ['🥇', '🥈', '🥉'];
+            container.innerHTML = list.map((item, idx) => {
+                const isCurrent = highlightRunId && item.runId === highlightRunId;
+                const rankIcon = medals[idx] || `#${idx + 1}`;
+                return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${isCurrent ? 'bg-amber-100 border-orange-400 font-extrabold' : 'bg-amber-50/50 border-amber-200/80 font-bold'}">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-6 text-center text-sm">${rankIcon}</span>
+                            <span class="truncate text-slate-900">${escapeHtml(item.name)}</span>
+                            ${item.className ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 shrink-0">${escapeHtml(item.className)}</span>` : ''}
+                            ${item.victory ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">🏆 Đích</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0 text-[11px] sm:text-xs">
+                            <span class="text-emerald-700">${item.correct}/${item.total} câu</span>
+                            <span class="text-purple-700">🔥${item.maxCombo || 0}</span>
+                            <span class="text-orange-600 font-extrabold">${item.score}đ</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        btnOpenLb.addEventListener('click', () => {
+            renderLeaderboardList(leaderboardModalList, 8);
+            leaderboardScreen.classList.remove('hidden');
+            sound.playMove();
+        });
+        btnCloseLb.addEventListener('click', () => {
+            leaderboardScreen.classList.add('hidden');
+        });
+        btnLbPlay.addEventListener('click', () => {
+            leaderboardScreen.classList.add('hidden');
+            startGame();
+        });
+        btnClearLb.addEventListener('click', () => {
+            try { localStorage.removeItem(LB_STORAGE_KEY); } catch (e) {}
+            renderLeaderboardList(leaderboardModalList, 8);
+        });
+
+        /**
+         * ============================================================================
+         * ĐỒNG HỒ ĐẾM NGƯỢC 15 GIÂY & HỘP THOẠI TRẮC NGHIỆM / TRẠM ĐỌC HIỂU
+         * ============================================================================
+         */
+        function stopQuizCountdown() {
+            if (quizTimerRaf) {
+                cancelAnimationFrame(quizTimerRaf);
+                quizTimerRaf = null;
+            }
+        }
+
+        function updateQuizTimerUI() {
+            const secs = Math.max(0, Math.ceil(quizTimerRemaining));
+            const pct = Math.max(0, Math.min(100, (quizTimerRemaining / QUIZ_TIME_LIMIT) * 100));
+            quizTimerBadge.textContent = `⏱️ ${secs}s`;
+            quizTimerBar.style.width = `${pct}%`;
+
+            if (quizTimerRemaining <= 4) {
+                quizTimerBadge.className = 'text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow animate-pulse';
+                quizTimerBar.className = 'h-full bg-rose-500 transition-all duration-75';
+            } else if (quizTimerRemaining <= 8) {
+                quizTimerBadge.className = 'text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-amber-500 text-white shadow';
+                quizTimerBar.className = 'h-full bg-amber-500 transition-all duration-75';
+            } else {
+                quizTimerBadge.className = 'text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-emerald-600 text-white shadow';
+                quizTimerBar.className = 'h-full bg-emerald-500 transition-all duration-75';
+            }
+        }
+
+        function startQuizCountdown() {
+            stopQuizCountdown();
+            quizTimerRemaining = QUIZ_TIME_LIMIT;
+            quizTimerLastTs = performance.now();
+            updateQuizTimerUI();
+
+            const tick = (now) => {
+                if (gameState !== 'QUIZ' || !activeQuizContext || activeQuizContext.answered) {
+                    quizTimerRaf = null;
+                    return;
+                }
+                const dt = Math.min(0.1, (now - quizTimerLastTs) / 1000);
+                quizTimerLastTs = now;
+                quizTimerRemaining = Math.max(0, quizTimerRemaining - dt);
+                updateQuizTimerUI();
+
+                if (quizTimerRemaining <= 0) {
+                    handleQuizAnswer(-1, true);
+                    return;
+                }
+                quizTimerRaf = requestAnimationFrame(tick);
+            };
+            quizTimerRaf = requestAnimationFrame(tick);
+        }
+
+        function refreshExcerptButtonText() {
+            if (freeExcerptsLeft > 0) {
+                btnShowExcerpt.textContent = `📖 Đọc lại đoạn trích bài học (Miễn phí còn ${freeExcerptsLeft} lượt)`;
+            } else {
+                btnShowExcerpt.textContent = '📖 Đọc lại đoạn trích bài học (-15 điểm)';
+            }
+        }
+
+        btnShowExcerpt.addEventListener('click', () => {
+            if (!activeQuizContext || activeQuizContext.excerptShown) return;
+            activeQuizContext.excerptShown = true;
+            if (freeExcerptsLeft > 0) {
+                freeExcerptsLeft -= 1;
+            } else {
+                score = Math.max(0, score - 15);
+                updateHUD();
+            }
+            quizExcerptTitle.textContent = '📖 Trích đoạn bài học Ngữ văn 6:';
+            quizExcerptText.textContent = activeQuizContext.excerpt || '';
+            quizExcerptBox.classList.remove('hidden');
+            quizExcerptBtnWrap.classList.add('hidden');
+            sound.playMove();
+        });
+
+        function buildStationQueue() {
+            const matching = selectedTopic === 'ALL'
+                ? [...READING_STATIONS]
+                : READING_STATIONS.filter(st => st.category === selectedTopic);
+            const fallback = READING_STATIONS.filter(st => !matching.includes(st));
+            const shuffle = (arr) => {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            };
+            stationQueue = [...shuffle(matching), ...shuffle(fallback)].slice(0, 2);
+        }
+
+        function openReadingStation(milestonePct) {
+            if (stationQueue.length === 0) buildStationQueue();
+            const station = stationQueue.shift() || READING_STATIONS[0];
+            activeStationState = {
+                milestonePct,
+                station,
+                qIndex: 0,
+                stationCorrect: 0
+            };
+            openQuizModal('CHECKPOINT');
+        }
+
+        function openQuizModal(mode) {
+            gameState = 'QUIZ';
+            keysHeld.left = false;
+            keysHeld.right = false;
+            touchControls.classList.add('hidden');
+            sound.playQuizPop();
+
+            let question;
+            let excerptText = '';
+            if (mode === 'CHECKPOINT' && activeStationState) {
+                const st = activeStationState.station;
+                question = st.questions[activeStationState.qIndex];
+                excerptText = st.excerpt;
+            } else {
+                question = drawNextQuestion();
+                excerptText = QUESTION_EXCERPTS[question.id] || '';
+            }
+
+            activeQuizContext = {
+                mode: mode, // 'OBSTACLE' | 'STAR' | 'FEATHER' | 'HEAL' | 'CHECKPOINT'
+                question: question,
+                excerpt: excerptText,
+                excerptShown: mode === 'CHECKPOINT',
+                answered: false,
+                isCorrect: false
+            };
+
+            // Thiết lập giao diện theo tình huống
+            if (mode === 'CHECKPOINT' && activeStationState) {
+                quizBadge.className = 'inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+                quizBadge.textContent = `📖 ${activeStationState.station.title} (${activeStationState.qIndex + 1}/2)`;
+                quizStakeText.textContent = `Mốc ${activeStationState.milestonePct}%: Đọc kỹ trích đoạn bên dưới và trả lời trong 15 giây! Đúng 2/2 nhận +150đ & Siêu Tốc!`;
+                quizExcerptTitle.textContent = '📖 Trích đoạn bắt buộc đọc kỹ để trả lời:';
+                quizExcerptText.textContent = excerptText;
+                quizExcerptBox.classList.remove('hidden');
+                quizExcerptBtnWrap.classList.add('hidden');
+            } else {
+                quizExcerptBox.classList.add('hidden');
+                if (excerptText) {
+                    refreshExcerptButtonText();
+                    quizExcerptBtnWrap.classList.remove('hidden');
+                } else {
+                    quizExcerptBtnWrap.classList.add('hidden');
+                }
+
+                if (mode === 'OBSTACLE') {
+                    quizBadge.className = 'inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+                    quizBadge.textContent = '⚠️ Thử thách vượt chướng ngại vật!';
+                    quizStakeText.textContent = 'ĐÚNG: +8% máu & Khiên 3s (Dưới 5s: Turbo ⚡) • SAI: -25% máu!';
+                } else if (mode === 'HEAL') {
+                    quizBadge.className = 'inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-rose-700 border border-rose-300';
+                    quizBadge.textContent = '❤️ Thử thách Hồi Máu!';
+                    quizStakeText.textContent = 'ĐÚNG: Hồi ngay +28% máu & tăng Combo • SAI: -15% máu!';
+                } else if (mode === 'STAR') {
+                    quizBadge.className = 'inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+                    quizBadge.textContent = '⭐ Mở khóa Rương báu Ngôi sao!';
+                    quizStakeText.textContent = 'ĐÚNG: +15% máu & +100đ + Combo • SAI: -18% máu!';
+                } else {
+                    quizBadge.className = 'inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300';
+                    quizBadge.textContent = '🪶 Mở khóa Rương báu Lông vũ!';
+                    quizStakeText.textContent = 'ĐÚNG: +20% máu, Siêu Tốc 4s & +80đ • SAI: -18% máu!';
+                }
+            }
+
+            quizTopicTag.textContent = `Câu ${Math.min(TOTAL_REQUIRED_QUESTIONS, quizStats.total + 1)}/${TOTAL_REQUIRED_QUESTIONS} • ${question.tag}`;
+            quizQuestionText.textContent = question.question;
+
+            quizFeedbackBox.classList.add('hidden');
+            btnQuizContinue.classList.add('hidden');
+
+            quizOptionsContainer.innerHTML = '';
+            question.options.forEach((optText, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'quiz-option w-full h-full text-left px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 border-slate-300 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-800 font-bold text-xs sm:text-sm leading-snug cursor-pointer';
+                btn.textContent = optText;
+                btn.addEventListener('click', () => handleQuizAnswer(index, false));
+                quizOptionsContainer.appendChild(btn);
+            });
+
+            quizScreen.classList.remove('hidden');
+            startQuizCountdown();
+        }
+
+        function handleQuizAnswer(selectedIndex, timedOut = false) {
+            if (!activeQuizContext || activeQuizContext.answered) return;
+            activeQuizContext.answered = true;
+            stopQuizCountdown();
+            quizExcerptBtnWrap.classList.add('hidden');
+            quizExcerptBox.classList.add('hidden');
+
+            const { mode, question } = activeQuizContext;
+            const isCorrect = !timedOut && selectedIndex === question.correct;
+            const isFastAnswer = isCorrect && quizTimerRemaining >= (QUIZ_TIME_LIMIT - 5.0);
+            activeQuizContext.isCorrect = isCorrect;
+
+            quizStats.total += 1;
+            if (isCorrect) {
+                quizStats.correct += 1;
+                comboCount += 1;
+                if (comboCount > maxCombo) maxCombo = comboCount;
+            } else {
+                comboCount = 0;
+            }
+
+            const optionButtons = quizOptionsContainer.querySelectorAll('button');
+            optionButtons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-amber-50', 'hover:border-amber-400');
+                if (idx === question.correct) {
+                    btn.className = 'w-full h-full text-left px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 border-emerald-500 bg-emerald-100 text-emerald-950 font-extrabold text-xs sm:text-sm leading-snug';
+                    btn.textContent = '✅ ' + question.options[idx];
+                } else if (!timedOut && idx === selectedIndex && !isCorrect) {
+                    btn.className = 'w-full h-full text-left px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 border-rose-500 bg-rose-100 text-rose-950 font-bold text-xs sm:text-sm leading-snug';
+                    btn.textContent = '❌ ' + question.options[idx];
+                } else {
+                    btn.className = 'w-full h-full text-left px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-400 font-semibold text-xs sm:text-sm leading-snug';
+                }
+            });
+
+            // Xử lý Combo & Turbo
+            let comboText = '';
+            if (isCorrect) {
+                const comboBonus = comboCount * 15;
+                score += comboBonus;
+                if (comboCount >= 3) {
+                    player.turboTimer = Math.max(player.turboTimer, 5.0);
+                    comboText = ` | 🔥 COMBO x${comboCount} - ĐÀ ĐIỂU SIÊU TỐC 5s!`;
+                } else if (comboCount === 2) {
+                    comboText = ` | 🔥 Combo x2 (+${comboBonus}đ)`;
+                }
+                if (isFastAnswer) {
+                    score += 30;
+                    player.turboTimer = Math.max(player.turboTimer, 2.0);
+                    comboText += ' | ⚡ Thần tốc +30đ!';
+                }
+            }
+
+            // Áp dụng kết quả theo từng loại thử thách (Đúng: hồi máu; Sai: tụt máu!)
+            if (isCorrect) {
+                sound.playCorrect();
+                quizFeedbackBox.className = 'rounded-xl p-2 sm:p-2.5 mb-2 border-2 border-emerald-400 bg-emerald-50 text-emerald-950 text-[11px] sm:text-xs';
+                if (mode === 'CHECKPOINT' && activeStationState) {
+                    activeStationState.stationCorrect += 1;
+                    score += 60;
+                    if (activeStationState.qIndex === 1 && activeStationState.stationCorrect === 2) {
+                        player.hp = Math.min(player.maxHp, player.hp + 22);
+                        score += 150;
+                        player.turboTimer = Math.max(player.turboTimer, 4.5);
+                        quizFeedbackTitle.textContent = `🎉 Hoàn hảo 2/2 Trạm Đọc Hiểu! +22% máu, +150đ & Siêu Tốc!${comboText}`;
+                    } else {
+                        player.hp = Math.min(player.maxHp, player.hp + 12);
+                        quizFeedbackTitle.textContent = `🎉 Chính xác! +12% máu & +60đ Trạm Đọc Hiểu${comboText}`;
+                    }
+                } else if (mode === 'OBSTACLE') {
+                    player.hp = Math.min(player.maxHp, player.hp + 8);
+                    quizFeedbackTitle.textContent = `🎉 Chính xác! +8% máu + Khiên 3s${comboText}`;
+                    player.shieldTimer = Math.max(player.shieldTimer, 3.0);
+                    player.invincibleTimer = 1.2;
+                    score += 20;
+                    spawnSparkles(player.x, player.y, '#38bdf8', 18);
+                    addFloatingText(player.x, player.y - 25, '+8% Máu + Khiên 3s 🛡️', '#7dd3fc');
+                } else if (mode === 'HEAL') {
+                    player.hp = Math.min(player.maxHp, player.hp + 28);
+                    score += 30;
+                    quizFeedbackTitle.textContent = `🎉 Tuyệt vời! Đã hồi +28% máu (Hiện có ${Math.ceil(player.hp)}%)!${comboText}`;
+                    spawnSparkles(player.x, player.y, '#fb7185', 22);
+                    addFloatingText(player.x, player.y - 25, `+28% Máu ❤️`, '#fda4af');
+                } else if (mode === 'STAR') {
+                    player.hp = Math.min(player.maxHp, player.hp + 15);
+                    quizFeedbackTitle.textContent = `🎉 Tuyệt vời! +15% máu & +100đ Ngôi sao${comboText}`;
+                    score += 100;
+                    spawnSparkles(player.x, player.y, '#facc15', 20);
+                    addFloatingText(player.x, player.y - 25, '+15% Máu +100đ ⭐', '#fef08a');
+                } else {
+                    player.hp = Math.min(player.maxHp, player.hp + 20);
+                    quizFeedbackTitle.textContent = `🎉 Xuất sắc! +20% máu, Siêu Tốc 4s + 80đ${comboText}`;
+                    player.turboTimer = Math.max(player.turboTimer, 4.0);
+                    score += 80;
+                    spawnSparkles(player.x, player.y, '#38bdf8', 20);
+                    addFloatingText(player.x, player.y - 25, '+20% Máu + Siêu Tốc 🪶', '#bae6fd');
+                }
+            } else {
+                sound.playHit();
+                quizFeedbackBox.className = 'rounded-xl p-2 sm:p-2.5 mb-2 border-2 border-rose-400 bg-rose-50 text-rose-950 text-[11px] sm:text-xs';
+                const prefix = timedOut ? '⏰ Hết 15 giây!' : '😢 Chưa chính xác!';
+                let hpLoss = 18;
+                if (mode === 'OBSTACLE') hpLoss = 25;
+                else if (mode === 'HEAL' || mode === 'CHECKPOINT') hpLoss = 15;
+
+                player.hp = Math.max(0, player.hp - hpLoss);
+                screenShake = 12;
+                spawnSparkles(player.x, player.y, '#f87171', 16);
+                addFloatingText(player.x, player.y - 25, `-${hpLoss}% Máu 💔`, '#fca5a5');
+
+                if (mode === 'OBSTACLE') {
+                    player.invincibleTimer = 1.8;
+                }
+                quizFeedbackTitle.textContent = `${prefix} Cột máu bị tụt -${hpLoss}% (Còn ${Math.ceil(player.hp)}%).`;
+            }
+
+            if (mode === 'CHECKPOINT' && activeStationState && activeStationState.qIndex === 0) {
+                btnQuizContinue.textContent = '📖 CÂU HỎI TIẾP THEO (2/2)';
+            } else if (quizStats.total >= TOTAL_REQUIRED_QUESTIONS && player.hp > 0) {
+                btnQuizContinue.textContent = `🏁 HOÀN THÀNH ${TOTAL_REQUIRED_QUESTIONS}/${TOTAL_REQUIRED_QUESTIONS} CÂU - VỀ ĐÍCH!`;
+            } else {
+                btnQuizContinue.textContent = `🏃‍♂️ TIẾP TỤC ĐUA (${quizStats.total}/${TOTAL_REQUIRED_QUESTIONS})`;
+            }
+
+            quizExplanationText.textContent = 'Giải thích: ' + question.explanation;
+            quizFeedbackBox.classList.remove('hidden');
+            btnQuizContinue.classList.remove('hidden');
+            updateHUD();
+        }
+
+        btnQuizContinue.addEventListener('click', () => {
+            stopQuizCountdown();
+
+            if (activeQuizContext && activeQuizContext.mode === 'CHECKPOINT' && activeStationState && activeStationState.qIndex === 0) {
+                activeStationState.qIndex = 1;
+                openQuizModal('CHECKPOINT');
+                return;
+            }
+
+            quizScreen.classList.add('hidden');
+            activeQuizContext = null;
+            activeStationState = null;
+            timeSinceLastQuiz = 0;
+
+            if (player.hp <= 0) {
+                triggerGameOver('NO_HP');
+                return;
+            }
+
+            if (quizStats.total >= TOTAL_REQUIRED_QUESTIONS && finishLineRemaining === null) {
+                finishLineRemaining = Math.max(520, width * 0.62);
+                obstacles = obstacles.filter(o => o.x < player.x - 20);
+                collectibles = collectibles.filter(c => c.type === 'coin' || c.type === 'heal');
+                player.shieldTimer = Math.max(player.shieldTimer, 4.0);
+                addFloatingText(player.x, player.y - 30, `Đủ ${TOTAL_REQUIRED_QUESTIONS}/${TOTAL_REQUIRED_QUESTIONS} câu! Đích ngay phía trước! 🏆`, '#fde047');
+            }
+
+            gameState = 'PLAYING';
+            touchControls.classList.remove('hidden');
+            lastTime = performance.now();
+        });
+
+        /**
+         * ============================================================================
+         * TỰ ĐỘNG CO GIÃN RESPONSIVE THEO KÍCH THƯỚC MÀN HÌNH
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const isPortrait = height > width;
+            if (isPortrait) {
+                trackTop = height * 0.34;
+                trackBottom = height * 0.78;
+            } else {
+                trackTop = height * 0.33;
+                trackBottom = height * 0.86;
+            }
+            laneHeight = (trackBottom - trackTop) / NUM_LANES;
+
+            player.targetY = getLaneCenterY(player.lane);
+            if (player.y === 0) player.y = player.targetY;
+            player.x = width * player.xRatio;
+
+            baseSpeed = Math.max(250, Math.min(450, width * 0.40));
+        }
+
+        function getLaneCenterY(laneIndex) {
+            return trackTop + laneHeight * (laneIndex + 0.5);
+        }
+
+        function initEnvironment() {
+            clouds = [];
+            for (let i = 0; i < 6; i++) {
+                clouds.push({
+                    x: Math.random() * width,
+                    y: height * (0.06 + Math.random() * 0.16),
+                    scale: 0.6 + Math.random() * 0.7,
+                    speed: 14 + Math.random() * 18
+                });
+            }
+
+            hills = [];
+            for (let i = 0; i < 5; i++) {
+                hills.push({
+                    x: (width / 4) * i,
+                    w: width * (0.35 + Math.random() * 0.25),
+                    h: height * (0.08 + Math.random() * 0.08),
+                    color: i % 2 === 0 ? '#84cc16' : '#65a30d'
+                });
+            }
+
+            // Lũy tre làng quê Việt Nam cuộn cảnh ven đường đua
+            bambooClusters = [];
+            for (let i = 0; i < 6; i++) {
+                bambooClusters.push({
+                    x: (width / 5) * i + Math.random() * 60,
+                    scale: 0.75 + Math.random() * 0.45
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ LUỒNG TRÒ CHƠI (BẮT ĐẦU, TẠM DỪNG, KẾT THÚC)
+         * ============================================================================
+         */
+        function resetGame() {
+            score = 0;
+            timeRemaining = TOTAL_RACE_TIME;
+            distanceTraveled = 0;
+            speedLevel = 1;
+            currentSpeed = baseSpeed;
+            spawnTimer = 0.85;
+            collectibleTimer = 1.1;
+            quizItemTimer = 3.8;
+            timeSinceLastQuiz = 0;
+            finishLineRemaining = null;
+            screenShake = 0;
+            quizStats = { total: 0, correct: 0 };
+            activeQuizContext = null;
+            activeStationState = null;
+            comboCount = 0;
+            maxCombo = 0;
+            freeExcerptsLeft = 2;
+            checkpointsTriggered = { half: false, final: false };
+            stopQuizCountdown();
+
+            refillQuestionPool();
+            buildStationQueue();
+
+            player.lane = 1;
+            player.targetY = getLaneCenterY(1);
+            player.y = player.targetY;
+            player.xRatio = width < 640 ? 0.22 : 0.18;
+            player.x = width * player.xRatio;
+            player.hp = player.maxHp;
+            player.invincibleTimer = 0;
+            player.shieldTimer = 0;
+            player.turboTimer = 0;
+            player.tiltAngle = 0;
+
+            obstacles = [];
+            collectibles = [];
+            particles = [];
+            fireworks = [];
+            floatingTexts = [];
+
+            updateHUD();
+        }
+
+        function startGame() {
+            const rawName = (playerNameInput.value || '').trim();
+            const rawClass = (playerClassInput.value || '').trim();
+            playerName = rawName;
+            playerClass = rawClass;
+            try {
+                if (playerName) {
+                    localStorage.setItem(PLAYER_NAME_KEY, playerName);
+                } else {
+                    localStorage.removeItem(PLAYER_NAME_KEY);
+                }
+                if (playerClass) {
+                    localStorage.setItem(PLAYER_CLASS_KEY, playerClass);
+                } else {
+                    localStorage.removeItem(PLAYER_CLASS_KEY);
+                }
+            } catch (e) {}
+
+            sound.init();
+            resizeCanvas();
+            resetGame();
+            startScreen.classList.add('hidden');
+            leaderboardScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            quizScreen.classList.add('hidden');
+            btnPause.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                keysHeld.left = false;
+                keysHeld.right = false;
+                pauseScreen.classList.remove('hidden');
+                touchControls.classList.add('hidden');
+            } else if (gameState === 'PAUSED') {
+                pauseScreen.classList.add('hidden');
+                touchControls.classList.remove('hidden');
+                gameState = 'PLAYING';
+                lastTime = performance.now();
+            }
+        }
+
+        function formatTime(sec) {
+            const safeSec = Math.max(0, Math.ceil(sec));
+            const mins = Math.floor(safeSec / 60);
+            const rem = safeSec % 60;
+            return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        function triggerGameOver(reason = 'NO_HP') {
+            gameState = 'GAMEOVER';
+            stopQuizCountdown();
+
+            btnPause.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            quizScreen.classList.add('hidden');
+
+            const isVictory = reason === 'VICTORY';
+            if (isVictory) {
+                score += Math.ceil(timeRemaining) + Math.round(player.hp * 2.5);
+                sound.playCorrect();
+                spawnVictoryFireworks();
+                resultCard.className = 'bg-gradient-to-b from-amber-50 via-yellow-50 to-emerald-50 border-[3px] border-yellow-400 rounded-2xl max-w-xl w-full p-3 sm:p-4 text-center shadow-2xl max-h-[95vh] overflow-y-auto modal-scroll animate-pop-in';
+                gameoverEmoji.textContent = '🏆';
+                gameoverTitle.className = 'text-lg sm:text-2xl font-extrabold text-emerald-700 leading-tight';
+                gameoverTitle.textContent = 'CHÚC MỪNG VỀ ĐÍCH!';
+                encouragementText.textContent = playerName
+                    ? `Tuyệt vời ${playerName}! Em đã vượt qua mọi chướng ngại vật và giành Cúp Vàng Vinh Quang!`
+                    : 'Tuyệt vời! Em đã vượt qua mọi chướng ngại vật và giành Cúp Vàng Vinh Quang!';
+            } else {
+                sound.playGameOver();
+                resultCard.className = 'bg-gradient-to-b from-white to-amber-50 border-[3px] border-orange-400 rounded-2xl max-w-xl w-full p-3 sm:p-4 text-center shadow-2xl max-h-[95vh] overflow-y-auto modal-scroll animate-pop-in';
+                gameoverEmoji.textContent = reason === 'TIME_UP' ? '⏰' : (reason === 'OBSTACLE_CRASH' ? '💥' : '💔');
+                gameoverTitle.className = 'text-lg sm:text-2xl font-extrabold text-orange-600 leading-tight';
+                if (reason === 'OBSTACLE_CRASH') {
+                    gameoverTitle.textContent = 'VA CHẠM CHƯỚNG NGẠI VẬT!';
+                    encouragementText.textContent = 'Chạm vật cản 1 lần phải chơi lại từ đầu! Hãy thử lại thật khéo nhé!';
+                } else if (reason === 'TIME_UP') {
+                    gameoverTitle.textContent = 'HẾT THỜI GIAN VỀ ĐÍCH!';
+                    encouragementText.textContent = `${playerName || 'Em'} đã hoàn thành ${quizStats.total}/${TOTAL_REQUIRED_QUESTIONS} câu hỏi. Hãy ăn nhiều sao và lông vũ hơn để đủ 24 câu nhé!`;
+                } else {
+                    gameoverTitle.textContent = 'ĐÀ ĐIỂU ĐÃ HẾT MÁU!';
+                    encouragementText.textContent = 'Cột máu đã cạn về 0%! Hãy tích cực ăn ⭐ Sao, 🪶 Lông, 🪙 Xu, ❤️ Tim và trả lời đúng để duy trì sức bền nhé!';
+                }
+            }
+
+            const finalPoints = Math.floor(score);
+            const elapsedSec = Math.max(0, TOTAL_RACE_TIME - timeRemaining);
+            finalScoreEl.textContent = finalPoints;
+            finalHpEl.textContent = `${Math.max(0, Math.ceil(player.hp))}%`;
+            finalTimeEl.textContent = isVictory ? formatTime(elapsedSec) : formatTime(timeRemaining);
+            finalQuizStatsEl.textContent = `${quizStats.correct}/${quizStats.total}`;
+            finalMaxComboEl.textContent = `🔥 ${maxCombo}`;
+
+            let isNewRecord = false;
+            if (finalPoints > highScore) {
+                highScore = finalPoints;
+                isNewRecord = true;
+                try {
+                    localStorage.setItem('ostrich_race_nv6_b4_hs', String(highScore));
+                } catch (e) {}
+            }
+            highScoreDisplay.textContent = highScore;
+            finalHighscoreEl.textContent = highScore;
+
+            if (isNewRecord && finalPoints > 0) {
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            const achievementLabel = isVictory
+                ? (quizStats.correct >= 22 ? '🏆 Vô địch Ngữ văn 6' : '🏆 Về đích Vinh Quang')
+                : quizStats.total >= 24
+                ? '🌟 Hoàn thành 24/24 câu'
+                : maxCombo >= 5
+                ? `🔥 Siêu Tốc Combo x${maxCombo}`
+                : quizStats.correct >= 12
+                ? '📚 Học sinh xuất sắc'
+                : quizStats.correct >= 5
+                ? '🎯 Tích cực chinh phục'
+                : '💪 Nỗ lực vượt chướng ngại';
+
+            // Lưu vào Bảng Xếp Hạng Lớp
+            const runId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            saveRunToLeaderboard({
+                runId,
+                name: playerName || 'Học sinh',
+                className: playerClass || '',
+                score: finalPoints,
+                correct: quizStats.correct,
+                total: quizStats.total,
+                maxCombo,
+                victory: isVictory,
+                achievement: achievementLabel
+            });
+
+            lastRacePayload = {
+                name: playerName || 'Học sinh',
+                className: playerClass || 'Chưa ghi lớp',
+                score: finalPoints,
+                correct: quizStats.correct,
+                total: quizStats.total,
+                maxCombo,
+                victory: isVictory,
+                timeText: isVictory ? formatTime(elapsedSec) : formatTime(timeRemaining),
+                achievement: achievementLabel
+            };
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'OST_RACE_RESULT', payload: lastRacePayload }, window.location.origin);
+                }
+            } catch (e) {}
+
+            currentPlayerTag.textContent = playerName
+                ? `👤 ${playerName}${playerClass ? ' (' + playerClass + ')' : ''}`
+                : '';
+            if (reason === 'OBSTACLE_CRASH') {
+                gameoverLbBox.classList.add('hidden');
+            } else {
+                gameoverLbBox.classList.remove('hidden');
+                renderLeaderboardList(gameoverLbList, 3, runId);
+            }
+
+            gameoverScreen.classList.remove('hidden');
+        }
+
+        btnSaveDrive.addEventListener('click', () => {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'OST_OPEN_DRIVE_SAVE', payload: lastRacePayload }, window.location.origin);
+                }
+            } catch (e) {}
+        });
+
+        function updateHUD() {
+            const hpRatio = Math.max(0, Math.min(1, player.hp / player.maxHp));
+            const hpPct = Math.max(0, Math.ceil(player.hp));
+            hpText.textContent = `${hpPct}%`;
+            hpBar.style.width = `${hpRatio * 100}%`;
+            if (hpRatio > 0.6) {
+                hpBox.className = 'bg-white/95 backdrop-blur-sm border-2 border-rose-400 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex flex-col gap-1 min-w-[145px] sm:min-w-[185px]';
+                hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-lime-500 transition-all duration-100';
+            } else if (hpRatio > 0.25) {
+                hpBox.className = 'bg-white/95 backdrop-blur-sm border-2 border-amber-400 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex flex-col gap-1 min-w-[145px] sm:min-w-[185px]';
+                hpBar.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-100';
+            } else {
+                hpBox.className = 'bg-rose-50/95 backdrop-blur-sm border-2 border-rose-600 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex flex-col gap-1 min-w-[145px] sm:min-w-[185px] animate-pulse';
+                hpBar.className = 'h-full bg-gradient-to-r from-rose-600 to-red-500 transition-all duration-100';
+            }
+
+            scoreDisplay.textContent = Math.floor(score);
+            timerDisplay.textContent = formatTime(timeRemaining);
+            if (timeRemaining <= 30) {
+                timerBox.className = 'bg-rose-700 border-2 border-yellow-300 rounded-2xl px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg text-center animate-pulse';
+            } else {
+                timerBox.className = 'bg-slate-900/90 border-2 border-sky-300 rounded-2xl px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg text-center';
+            }
+
+            const qDone = Math.min(TOTAL_REQUIRED_QUESTIONS, quizStats.total);
+            const pct = Math.max(0, Math.min(100, Math.floor((qDone / TOTAL_REQUIRED_QUESTIONS) * 100)));
+            progressBar.style.width = `${pct}%`;
+            progressText.textContent = qDone >= TOTAL_REQUIRED_QUESTIONS ? `${TOTAL_REQUIRED_QUESTIONS}/${TOTAL_REQUIRED_QUESTIONS} 🏁` : `${qDone}/${TOTAL_REQUIRED_QUESTIONS}`;
+
+            quizCorrectDisplay.textContent = `${quizStats.correct}/${quizStats.total}`;
+
+            if (comboCount >= 2 || player.turboTimer > 0) {
+                comboBadge.classList.remove('hidden');
+                if (player.turboTimer > 0) {
+                    comboBadge.className = 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 border border-yellow-200 text-white rounded-xl px-2.5 py-1 text-xs sm:text-sm font-extrabold shadow animate-pulse flex items-center gap-1';
+                    comboBadge.textContent = `⚡ SIÊU TỐC x${Math.max(1, comboCount)}`;
+                } else {
+                    comboBadge.className = 'bg-gradient-to-r from-orange-500 to-rose-500 border border-yellow-200 text-white rounded-xl px-2.5 py-1 text-xs sm:text-sm font-extrabold shadow flex items-center gap-1';
+                    comboBadge.textContent = `🔥 Combo x${comboCount}`;
+                }
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            speedBadge.textContent = player.turboTimer > 0
+                ? `⚡ Siêu tốc (${player.turboTimer.toFixed(1)}s)`
+                : `Tốc độ: Cấp ${speedLevel}`;
+        }
+
+        /**
+         * ============================================================================
+         * ĐIỀU KHIỂN NHÂN VẬT (BÀN PHÍM, NÚT CẢM ỨNG D-PAD, VUỐT MÀN HÌNH)
+         * ============================================================================
+         */
+        function moveLane(delta) {
+            if (gameState !== 'PLAYING') return;
+            const nextLane = Math.max(0, Math.min(NUM_LANES - 1, player.lane + delta));
+            if (nextLane !== player.lane) {
+                player.lane = nextLane;
+                player.targetY = getLaneCenterY(player.lane);
+                player.tiltAngle = delta * 0.18;
+                sound.playMove();
+                spawnDust(player.x - 10, player.y + laneHeight * 0.28, 5);
+            }
+        }
+
+        function nudgeHorizontal(deltaRatio) {
+            if (gameState !== 'PLAYING') return;
+            const minX = width < 640 ? 0.14 : 0.10;
+            const maxX = width < 640 ? 0.56 : 0.48;
+            player.xRatio = Math.max(minX, Math.min(maxX, player.xRatio + deltaRatio));
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+                if (e.code === 'Enter') {
+                    document.activeElement.blur();
+                }
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            if (gameState === 'START' && leaderboardScreen.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'Space')) {
+                startGame();
+                return;
+            }
+
+            if (gameState === 'QUIZ') {
+                if (!activeQuizContext) return;
+                if (!activeQuizContext.answered) {
+                    const keyMap = { 'Digit1': 0, 'KeyA': 0, 'Digit2': 1, 'KeyB': 1, 'Digit3': 2, 'KeyC': 2, 'Digit4': 3, 'KeyD': 3 };
+                    if (e.code in keyMap) {
+                        handleQuizAnswer(keyMap[e.code]);
+                    }
+                } else if (e.code === 'Enter' || e.code === 'Space') {
+                    btnQuizContinue.click();
+                }
+                return;
+            }
+
+            if (e.code === 'Escape' && !leaderboardScreen.classList.contains('hidden')) {
+                leaderboardScreen.classList.add('hidden');
+                return;
+            }
+
+            if (e.code === 'Escape' || e.code === 'KeyP') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    togglePause();
+                }
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                moveLane(-1);
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                moveLane(1);
+            } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                keysHeld.left = true;
+            } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                keysHeld.right = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysHeld.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keysHeld.right = false;
+        });
+
+        function bindDpadButton(element, onPress, holdKey = null) {
+            const handleDown = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                element.classList.add('active');
+                if (holdKey) {
+                    keysHeld[holdKey] = true;
+                } else {
+                    onPress();
+                }
+            };
+            const handleUp = (e) => {
+                e.preventDefault();
+                element.classList.remove('active');
+                if (holdKey) {
+                    keysHeld[holdKey] = false;
+                }
+            };
+
+            element.addEventListener('pointerdown', handleDown);
+            element.addEventListener('pointerup', handleUp);
+            element.addEventListener('pointerleave', handleUp);
+            element.addEventListener('pointercancel', handleUp);
+        }
+
+        bindDpadButton(document.getElementById('ctrl-up'), () => moveLane(-1));
+        bindDpadButton(document.getElementById('ctrl-down'), () => moveLane(1));
+        bindDpadButton(document.getElementById('ctrl-left'), null, 'left');
+        bindDpadButton(document.getElementById('ctrl-right'), null, 'right');
+
+        // Vuốt cảm ứng (Swipe) trên Canvas
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let swipeHandled = false;
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                swipeHandled = false;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (gameState !== 'PLAYING' || swipeHandled || e.touches.length === 0) return;
+
+            const dx = e.touches[0].clientX - touchStartX;
+            const dy = e.touches[0].clientY - touchStartY;
+            const threshold = 26;
+
+            if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+                swipeHandled = true;
+                if (Math.abs(dy) > Math.abs(dx)) {
+                    moveLane(dy < 0 ? -1 : 1);
+                } else {
+                    nudgeHorizontal(dx < 0 ? -0.10 : 0.10);
+                    sound.playMove();
+                }
+            }
+        }, { passive: false });
+
+        btnStart.addEventListener('click', startGame);
+        btnRestart.addEventListener('click', startGame);
+        btnRestartPause.addEventListener('click', startGame);
+        btnPause.addEventListener('click', togglePause);
+        btnResume.addEventListener('click', togglePause);
+
+        btnChangeTopic.addEventListener('click', () => {
+            gameoverScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            gameState = 'START';
+        });
+
+        btnSound.addEventListener('click', () => {
+            const isOn = sound.toggle();
+            btnSound.textContent = isOn ? '🔊' : '🔇';
+        });
+
+        /**
+         * ============================================================================
+         * SINH CHƯỚNG NGẠI VẬT, VẬT PHẨM THƯỞNG & HIỆU ỨNG HẠT
+         * ============================================================================
+         */
+        function spawnObstacleWave() {
+            const maxSpawn = speedLevel >= 3 && Math.random() > 0.45 ? 2 : 1;
+            const availableLanes = [0, 1, 2, 3];
+            for (let i = availableLanes.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [availableLanes[i], availableLanes[j]] = [availableLanes[j], availableLanes[i]];
+            }
+
+            const obstacleTypes = [
+                { type: 'tree', speedMult: 1.0, weight: 32 },
+                { type: 'rock', speedMult: 1.0, weight: 30 },
+                { type: 'dog',  speedMult: 1.26, weight: 23 },
+                { type: 'wolf', speedMult: 1.50, weight: 15 }
+            ];
+
+            for (let k = 0; k < maxSpawn; k++) {
+                const lane = availableLanes[k];
+                const totalWeight = obstacleTypes.reduce((sum, item) => sum + item.weight, 0);
+                let r = Math.random() * totalWeight;
+                let chosen = obstacleTypes[0];
+                for (const item of obstacleTypes) {
+                    if (r < item.weight) {
+                        chosen = item;
+                        break;
+                    }
+                    r -= item.weight;
+                }
+
+                const warningOffset = Math.max(130, width * 0.18);
+                obstacles.push({
+                    lane: lane,
+                    x: width + warningOffset + k * 75,
+                    y: getLaneCenterY(lane),
+                    type: chosen.type,
+                    speedMult: chosen.speedMult,
+                    animPhase: Math.random() * Math.PI * 2,
+                    passed: false
+                });
+            }
+        }
+
+        function spawnCollectible() {
+            const lane = Math.floor(Math.random() * NUM_LANES);
+            const tooClose = obstacles.some(obs => obs.lane === lane && obs.x > width - 110)
+                || collectibles.some(c => c.lane === lane && c.x > width - 90);
+            if (tooClose) return;
+
+            const healChance = player.hp <= 50 ? 0.42 : (player.hp < player.maxHp * 0.88 ? 0.25 : 0);
+            if (healChance > 0 && Math.random() < healChance) {
+                collectibles.push({
+                    lane: lane,
+                    x: width + 60,
+                    y: getLaneCenterY(lane),
+                    type: 'heal',
+                    bobPhase: Math.random() * Math.PI * 2
+                });
+                return;
+            }
+
+            // Chuỗi 2-3 xu vàng hồi máu nhẹ ngay trên đường chạy (không ngắt quãng)
+            const count = 2 + (Math.random() < 0.45 ? 1 : 0);
+            for (let c = 0; c < count; c++) {
+                collectibles.push({
+                    lane: lane,
+                    x: width + 60 + c * 52,
+                    y: getLaneCenterY(lane),
+                    type: 'coin',
+                    bobPhase: Math.random() * Math.PI * 2 + c * 0.5
+                });
+            }
+        }
+
+        function spawnQuizTreasure() {
+            const lane = Math.floor(Math.random() * NUM_LANES);
+            const tooClose = obstacles.some(obs => obs.lane === lane && obs.x > width - 150)
+                || collectibles.some(c => c.lane === lane && c.x > width - 110);
+            if (tooClose) return;
+
+            const itemType = Math.random() < 0.38 ? 'feather' : 'star';
+            collectibles.push({
+                lane: lane,
+                x: width + 70,
+                y: getLaneCenterY(lane),
+                type: itemType,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnDust(x, y, count = 4) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x + (Math.random() - 0.5) * 14,
+                    y: y + (Math.random() - 0.5) * 8,
+                    vx: -40 - Math.random() * 70,
+                    vy: -15 - Math.random() * 25,
+                    size: 4 + Math.random() * 5,
+                    alpha: 0.75,
+                    color: '#fde68a',
+                    life: 0.35 + Math.random() * 0.2
+                });
+            }
+        }
+
+        function spawnSparkles(x, y, color = '#facc15', count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                const speed = 70 + Math.random() * 120;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 4 + Math.random() * 4,
+                    alpha: 1,
+                    color: color,
+                    life: 0.45 + Math.random() * 0.2
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fef08a') {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 1.0
+            });
+        }
+
+        function spawnVictoryFireworks() {
+            const colors = ['#facc15', '#ef4444', '#22c55e', '#38bdf8', '#f97316', '#e879f9'];
+            for (let b = 0; b < 7; b++) {
+                const cx = width * (0.18 + Math.random() * 0.64);
+                const cy = height * (0.18 + Math.random() * 0.35);
+                for (let i = 0; i < 24; i++) {
+                    const angle = (Math.PI * 2 * i) / 24 + Math.random() * 0.15;
+                    const speed = 80 + Math.random() * 190;
+                    fireworks.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        color: colors[b % colors.length],
+                        size: 3 + Math.random() * 3,
+                        life: 1.1 + Math.random() * 0.6
+                    });
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * CẬP NHẬT LOGIC TRÒ CHƠI THEO TỪNG KHUNG HÌNH
+         * ============================================================================
+         */
+        function update(dt) {
+            // Mây trôi nhẹ nhàng
+            clouds.forEach(c => {
+                c.x -= c.speed * dt;
+                if (c.x < -120) c.x = width + 120;
+            });
+
+            // Pháo hoa khi về đích nhận cúp
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                fw.x += fw.vx * dt;
+                fw.y += fw.vy * dt;
+                fw.vy += 120 * dt;
+                fw.life -= dt;
+                if (fw.life <= 0) fireworks.splice(i, 1);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            // Đếm ngược thời gian 5 phút
+            timeRemaining -= dt;
+            if (timeRemaining <= 0) {
+                timeRemaining = 0;
+                updateHUD();
+                triggerGameOver('TIME_UP');
+                return;
+            }
+
+            // Cuộn cảnh lũy tre quê hương
+            bambooClusters.forEach(b => {
+                b.x -= currentSpeed * 0.35 * dt;
+                if (b.x < -90) b.x = width + 90;
+            });
+
+            score += dt * (player.turboTimer > 0 ? 32 : 16);
+            const newLevel = Math.min(10, 1 + Math.floor(score / 350));
+            if (newLevel !== speedLevel) {
+                speedLevel = newLevel;
+                addFloatingText(player.x, player.y - laneHeight * 0.55, `Tăng tốc Cấp ${speedLevel}!`, '#6ee7b7');
+            }
+            const turboMult = player.turboTimer > 0 ? 1.32 : 1.0;
+            currentSpeed = baseSpeed * (1 + (speedLevel - 1) * 0.09) * turboMult;
+            const stepDist = currentSpeed * dt;
+            distanceTraveled += stepDist;
+            roadScroll = (roadScroll + stepDist) % 120;
+
+            const moveSpeedRatio = 0.55;
+            if (keysHeld.left) nudgeHorizontal(-moveSpeedRatio * dt);
+            if (keysHeld.right) nudgeHorizontal(moveSpeedRatio * dt);
+
+            player.x = width * player.xRatio;
+            player.targetY = getLaneCenterY(player.lane);
+            player.y += (player.targetY - player.y) * Math.min(1, dt * 16);
+            player.tiltAngle *= Math.pow(0.05, dt);
+
+            player.runCycle += dt * (12 + speedLevel * 1.4) * (player.turboTimer > 0 ? 1.35 : 1);
+            if (Math.random() < dt * (player.turboTimer > 0 ? 28 : 14)) {
+                spawnDust(player.x - laneHeight * 0.25, player.y + laneHeight * 0.3, 1);
+            }
+
+            // Cột máu giảm dần khi đà điểu chạy (không ăn sao/lông/tim sẽ cạn máu và thua!)
+            const drainRate = (HP_DRAIN_BASE + (speedLevel - 1) * 0.16) * (player.turboTimer > 0 ? 0.65 : 1.0);
+            player.hp = Math.max(0, player.hp - drainRate * dt);
+            if (player.hp <= 0) {
+                updateHUD();
+                triggerGameOver('NO_HP');
+                return;
+            }
+
+            if (player.invincibleTimer > 0) player.invincibleTimer = Math.max(0, player.invincibleTimer - dt);
+            if (player.shieldTimer > 0) player.shieldTimer = Math.max(0, player.shieldTimer - dt);
+            if (player.turboTimer > 0) player.turboTimer = Math.max(0, player.turboTimer - dt);
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+
+            // Chỉ sinh chướng ngại vật và vật phẩm câu hỏi khi chưa hoàn thành đủ 24/24 câu
+            if (finishLineRemaining === null && quizStats.total < TOTAL_REQUIRED_QUESTIONS) {
+                timeSinceLastQuiz += dt;
+
+                spawnTimer -= dt;
+                if (spawnTimer <= 0) {
+                    spawnObstacleWave();
+                    const minInterval = Math.max(1.0, 2.0 - (speedLevel - 1) * 0.09);
+                    spawnTimer = minInterval + Math.random() * 0.45;
+                }
+
+                collectibleTimer -= dt;
+                if (collectibleTimer <= 0) {
+                    spawnCollectible();
+                    collectibleTimer = 1.7 + Math.random() * 1.1;
+                }
+
+                quizItemTimer -= dt;
+                if (quizItemTimer <= 0 || timeSinceLastQuiz >= 4.5) {
+                    spawnQuizTreasure();
+                    quizItemTimer = 3.0 + Math.random() * 1.4;
+                    if (timeSinceLastQuiz >= 4.5) timeSinceLastQuiz = 1.5;
+                }
+            }
+
+            const hitBoxW = laneHeight * 0.44;
+            const hitBoxH = laneHeight * 0.32;
+
+            // Kiểm tra va chạm với chướng ngại vật: chỉ cần va chạm 1 lần là thua ngay & buộc chơi lại!
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= currentSpeed * obs.speedMult * dt;
+                obs.animPhase += dt * 14;
+
+                if (!obs.passed && obs.x < player.x - hitBoxW) {
+                    obs.passed = true;
+                    score += 10;
+                }
+
+                if (finishLineRemaining === null && obs.lane === player.lane) {
+                    const obsHalfW = laneHeight * 0.28;
+                    const dx = Math.abs(obs.x - player.x);
+                    const dy = Math.abs(obs.y - player.y);
+
+                    if (dx < (hitBoxW * 0.5 + obsHalfW) && dy < hitBoxH) {
+                        sound.playHit();
+                        screenShake = 16;
+                        spawnSparkles(player.x, player.y, '#ef4444', 24);
+                        addFloatingText(player.x, player.y - 25, 'Va chạm! 💥', '#fca5a5');
+                        updateHUD();
+                        triggerGameOver('OBSTACLE_CRASH');
+                        return;
+                    }
+                }
+
+                if (obs.x < -120) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // Kiểm tra ăn vật phẩm thưởng (Ngôi sao, Lông vũ & Trái tim hồi máu)
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const item = collectibles[i];
+                item.x -= currentSpeed * dt;
+                item.bobPhase += dt * 6;
+
+                if (item.lane === player.lane) {
+                    const dx = Math.abs(item.x - player.x);
+                    const dy = Math.abs(item.y - player.y);
+                    if (dx < laneHeight * 0.55 && dy < laneHeight * 0.45) {
+                        collectibles.splice(i, 1);
+                        if (item.type === 'coin') {
+                            score += 20;
+                            player.hp = Math.min(player.maxHp, player.hp + 3);
+                            sound.playCollect(false);
+                            spawnSparkles(item.x, item.y, '#facc15', 8);
+                            addFloatingText(item.x, item.y - 18, '+20đ +3% ❤️', '#fef08a');
+                            updateHUD();
+                        } else if (item.type === 'heal') {
+                            score += 30;
+                            player.hp = Math.min(player.maxHp, player.hp + 18);
+                            sound.playCollect(true);
+                            spawnSparkles(item.x, item.y, '#fb7185', 18);
+                            addFloatingText(item.x, item.y - 20, '+18% Máu ❤️', '#fda4af');
+                            updateHUD();
+                        } else if (item.type === 'star') {
+                            score += 50;
+                            player.hp = Math.min(player.maxHp, player.hp + 5);
+                            sound.playCollect(false);
+                            spawnSparkles(item.x, item.y, '#facc15', 14);
+                            addFloatingText(item.x, item.y - 20, '+50 ⭐ +5% ❤️', '#fef08a');
+                            updateHUD();
+                            if (quizStats.total < TOTAL_REQUIRED_QUESTIONS) {
+                                openQuizModal('STAR');
+                                return;
+                            }
+                        } else {
+                            score += 25;
+                            player.hp = Math.min(player.maxHp, player.hp + 5);
+                            sound.playCollect(true);
+                            spawnSparkles(item.x, item.y, '#38bdf8', 16);
+                            addFloatingText(item.x, item.y - 20, '+25 🪶 +5% ❤️', '#bae6fd');
+                            updateHUD();
+                            if (quizStats.total < TOTAL_REQUIRED_QUESTIONS) {
+                                openQuizModal('FEATHER');
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                if (item.x < -80) {
+                    collectibles.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life * 2);
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 42 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // Chỉ cho phép chạm vạch đích khi đã chơi hết đủ 24 câu hỏi
+            if (finishLineRemaining !== null) {
+                finishLineRemaining -= stepDist;
+                if (finishLineRemaining <= 0) {
+                    finishLineRemaining = 0;
+                    updateHUD();
+                    triggerGameOver('VICTORY');
+                    return;
+                }
+            }
+
+            updateHUD();
+        }
+
+        /**
+         * ============================================================================
+         * VẼ ĐỒ HỌA CẢNH QUAN QUÊ HƯƠNG VIỆT NAM & NHÂN VẬT TRÊN CANVAS
+         * ============================================================================
+         */
+        function drawBackground() {
+            // Bầu trời xanh tươi sáng
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, trackTop);
+            skyGrad.addColorStop(0, '#0ea5e9');
+            skyGrad.addColorStop(0.65, '#7dd3fc');
+            skyGrad.addColorStop(1, '#fef3c7');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, trackTop + 10);
+
+            // Mặt trời ấm áp
+            const sunX = width * 0.84;
+            const sunY = trackTop * 0.34;
+            const sunR = Math.min(36, trackTop * 0.16);
+            ctx.save();
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.3)';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR * 1.45, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Đám mây trắng
+            clouds.forEach(c => {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(c.scale, c.scale);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                ctx.arc(22, -6, 26, 0, Math.PI * 2);
+                ctx.arc(46, 0, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Đồi cỏ & đồng lúa xa xa
+            hills.forEach(h => {
+                ctx.fillStyle = h.color;
+                ctx.beginPath();
+                ctx.moveTo(h.x - 40, trackTop);
+                ctx.quadraticCurveTo(h.x + h.w * 0.5, trackTop - h.h, h.x + h.w + 40, trackTop);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // Lũy tre xanh làng quê Việt Nam cuộn cảnh dọc bờ đê
+            bambooClusters.forEach(b => {
+                ctx.save();
+                ctx.translate(b.x, trackTop - 6);
+                ctx.scale(b.scale, b.scale);
+                for (let k = -1; k <= 1; k++) {
+                    const bx = k * 10;
+                    const bh = 46 - Math.abs(k) * 8;
+                    ctx.strokeStyle = '#15803d';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(bx, 0);
+                    ctx.quadraticCurveTo(bx + 6, -bh * 0.5, bx + 12, -bh);
+                    ctx.stroke();
+
+                    // Tán lá tre xanh mướt
+                    ctx.fillStyle = '#22c55e';
+                    ctx.beginPath();
+                    ctx.ellipse(bx + 14, -bh + 4, 14, 5, -0.3, 0, Math.PI * 2);
+                    ctx.ellipse(bx + 4, -bh + 14, 12, 4, -0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // Dải sông nước & thảm cỏ ven đường đua
+            ctx.fillStyle = '#4d7c0f';
+            ctx.fillRect(0, trackTop - 10, width, 12);
+
+            // Đường đua 4 làn rực rỡ
+            const roadGrad = ctx.createLinearGradient(0, trackTop, 0, trackBottom);
+            roadGrad.addColorStop(0, '#fcd34d');
+            roadGrad.addColorStop(0.5, '#fbbf24');
+            roadGrad.addColorStop(1, '#f59e0b');
+            ctx.fillStyle = roadGrad;
+            ctx.fillRect(0, trackTop, width, trackBottom - trackTop);
+
+            for (let i = 0; i < NUM_LANES; i++) {
+                const y0 = trackTop + i * laneHeight;
+                if (i % 2 === 1) {
+                    ctx.fillStyle = 'rgba(217, 119, 6, 0.12)';
+                    ctx.fillRect(0, y0, width, laneHeight);
+                }
+
+                if (i > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([28, 24]);
+                    ctx.lineDashOffset = roadScroll;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y0);
+                    ctx.lineTo(width, y0);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // Viền cỏ dưới đường đua
+            ctx.fillStyle = '#65a30d';
+            ctx.fillRect(0, trackBottom, width, 14);
+            const bottomGrass = ctx.createLinearGradient(0, trackBottom + 14, 0, height);
+            bottomGrass.addColorStop(0, '#4d7c0f');
+            bottomGrass.addColorStop(1, '#365314');
+            ctx.fillStyle = bottomGrass;
+            ctx.fillRect(0, trackBottom + 14, width, height - trackBottom - 14);
+
+            // Vẽ vạch đích & cổng Cúp Vinh Quang khi đã giải đủ 24/24 câu hỏi
+            if (finishLineRemaining !== null && finishLineRemaining <= width * 0.85) {
+                const finishX = player.x + finishLineRemaining;
+                ctx.save();
+
+                // Dải vạch đích sọc cờ vua ngang đường đua
+                const squareSize = Math.max(10, laneHeight * 0.16);
+                const rows = Math.ceil((trackBottom - trackTop) / squareSize);
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < 2; c++) {
+                        ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#111827';
+                        ctx.fillRect(finishX + c * squareSize, trackTop + r * squareSize, squareSize, squareSize);
+                    }
+                }
+
+                // Cổng chào & Cúp Vàng trên vạch đích
+                ctx.strokeStyle = '#ea580c';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(finishX + squareSize, trackBottom);
+                ctx.lineTo(finishX + squareSize, trackTop - 54);
+                ctx.stroke();
+
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(finishX - 42, trackTop - 84, 96, 32, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '800 15px "Baloo 2", sans-serif';
+                ctx.fillStyle = '#7c2d12';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🏆 ĐÍCH', finishX + 6, trackTop - 68);
+
+                ctx.restore();
+            }
+        }
+
+        function drawPlayer() {
+            if (player.invincibleTimer > 0 && Math.floor(player.invincibleTimer * 14) % 2 === 0) {
+                return;
+            }
+
+            const scale = Math.max(0.55, Math.min(1.15, laneHeight / 95));
+            const bob = Math.abs(Math.sin(player.runCycle)) * 6 * scale;
+
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.tiltAngle);
+            ctx.scale(scale, scale);
+
+            // Hào quang Đà Điểu Siêu Tốc (Combo >= 3)
+            if (player.turboTimer > 0) {
+                ctx.save();
+                const turboPulse = 1 + Math.sin(performance.now() * 0.018) * 0.1;
+                ctx.scale(turboPulse, turboPulse);
+                ctx.strokeStyle = 'rgba(249, 115, 22, 0.95)';
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                ctx.lineWidth = 4.5;
+                ctx.beginPath();
+                ctx.arc(2, -6, 54, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Khiên bảo vệ Lông vũ
+            if (player.shieldTimer > 0) {
+                ctx.save();
+                const pulse = 1 + Math.sin(performance.now() * 0.01) * 0.06;
+                ctx.scale(pulse, pulse);
+                ctx.strokeStyle = player.shieldTimer < 1.5 ? 'rgba(250, 204, 21, 0.95)' : 'rgba(56, 189, 248, 0.95)';
+                ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(4, -4, 48, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            const legAngle1 = Math.sin(player.runCycle) * 0.65;
+            const legAngle2 = Math.sin(player.runCycle + Math.PI) * 0.65;
+
+            function drawLeg(angle, color) {
+                ctx.save();
+                ctx.translate(-2, 10 - bob * 0.4);
+                ctx.rotate(angle);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-4, 14);
+                ctx.lineTo(5, 24);
+                ctx.stroke();
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(5, 24);
+                ctx.lineTo(13, 24);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            drawLeg(legAngle2, '#ea580c');
+
+            // Đuôi đà điểu
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(-28, -2 - bob, 11, 0, Math.PI * 2);
+            ctx.arc(-33, 4 - bob, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Thân đà điểu
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.ellipse(-2, 0 - bob, 26, 17, -0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cánh đà điểu
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.ellipse(-4, 1 - bob, 16, 10, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawLeg(legAngle1, '#fb923c');
+
+            // Cổ & đầu đà điểu
+            const neckBob = Math.sin(player.runCycle * 2) * 2.5;
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(18, -6 - bob);
+            ctx.quadraticCurveTo(28, -24 - bob, 25 + neckBob, -38 - bob);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fda4af';
+            ctx.beginPath();
+            ctx.arc(26 + neckBob, -41 - bob, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(33 + neckBob, -43 - bob);
+            ctx.lineTo(46 + neckBob, -40 - bob);
+            ctx.lineTo(33 + neckBob, -37 - bob);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(28 + neckBob, -43 - bob, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(29 + neckBob, -43 - bob, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Học sinh đeo khăn quàng đỏ cưỡi đà điểu
+            const riderY = -14 - bob * 1.15;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(-11, riderY - 14, 18, 17, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(-2, riderY - 12);
+            ctx.lineTo(-18, riderY - 16 + Math.sin(player.runCycle) * 3);
+            ctx.lineTo(-15, riderY - 8 + Math.cos(player.runCycle) * 3);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath();
+            ctx.roundRect(-6, riderY + 1, 12, 10, 4);
+            ctx.fill();
+
+            ctx.strokeStyle = '#fed7aa';
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(2, riderY - 8);
+            ctx.lineTo(18, -18 - bob);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(-1, riderY - 23, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(-1, riderY - 25, 9.5, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(-1, riderY - 27, 14, 3.5);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(3, riderY - 22, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawObstacles() {
+            const scale = Math.max(0.55, Math.min(1.15, laneHeight / 95));
+
+            obstacles.forEach(obs => {
+                if (obs.x > width - 10) {
+                    const warnX = width - 28;
+                    const warnY = obs.y;
+                    const blink = Math.sin(performance.now() * 0.02) > -0.3;
+                    if (blink) {
+                        ctx.save();
+                        ctx.fillStyle = obs.type === 'wolf' ? '#dc2626' : '#ea580c';
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        ctx.arc(warnX, warnY, 16, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 18px "Baloo 2", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('!', warnX, warnY + 1);
+                        ctx.restore();
+                    }
+                    return;
+                }
+
+                ctx.save();
+                ctx.translate(obs.x, obs.y);
+                ctx.scale(scale, scale);
+
+                if (obs.type === 'tree') {
+                    ctx.fillStyle = '#15803d';
+                    ctx.strokeStyle = '#14532d';
+                    ctx.lineWidth = 2.5;
+
+                    ctx.beginPath();
+                    ctx.roundRect(-9, -32, 18, 58, 9);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.roundRect(-22, -16, 15, 10, 5);
+                    ctx.roundRect(-22, -26, 10, 18, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.roundRect(7, -10, 15, 10, 5);
+                    ctx.roundRect(12, -22, 10, 20, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(0, -35, 5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                } else if (obs.type === 'rock') {
+                    ctx.fillStyle = '#64748b';
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-26, 24);
+                    ctx.lineTo(-22, -6);
+                    ctx.lineTo(-6, -22);
+                    ctx.lineTo(16, -16);
+                    ctx.lineTo(27, 24);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.moveTo(-18, 12);
+                    ctx.lineTo(-15, -4);
+                    ctx.lineTo(-4, -16);
+                    ctx.lineTo(4, 4);
+                    ctx.closePath();
+                    ctx.fill();
+
+                } else if (obs.type === 'dog') {
+                    const runY = Math.abs(Math.sin(obs.animPhase)) * 5;
+                    const legSwing = Math.sin(obs.animPhase) * 8;
+
+                    ctx.strokeStyle = '#78350f';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-12, 10 - runY);
+                    ctx.lineTo(-16 - legSwing, 25);
+                    ctx.moveTo(12, 10 - runY);
+                    ctx.lineTo(16 + legSwing, 25);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#b45309';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 4 - runY, 22, 13, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#b45309';
+                    ctx.lineWidth = 5;
+                    ctx.beginPath();
+                    ctx.moveTo(20, 0 - runY);
+                    ctx.quadraticCurveTo(30, -14 - runY, 26, -20 - runY);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#d97706';
+                    ctx.beginPath();
+                    ctx.arc(-19, -7 - runY, 11, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.ellipse(-28, -5 - runY, 7, 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(-14, -15 - runY, 4, 8, 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(-22, -10 - runY, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#000000';
+                    ctx.beginPath();
+                    ctx.arc(-23, -10 - runY, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                } else if (obs.type === 'wolf') {
+                    const runY = Math.abs(Math.sin(obs.animPhase * 1.25)) * 6;
+                    const legSwing = Math.sin(obs.animPhase * 1.25) * 10;
+
+                    ctx.strokeStyle = '#1f2937';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-14, 10 - runY);
+                    ctx.lineTo(-20 - legSwing, 25);
+                    ctx.moveTo(14, 10 - runY);
+                    ctx.lineTo(20 + legSwing, 25);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#4b5563';
+                    ctx.beginPath();
+                    ctx.ellipse(26, 2 - runY, 13, 6, -0.3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#374151';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 3 - runY, 25, 13, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#4b5563';
+                    ctx.beginPath();
+                    ctx.arc(-20, -7 - runY, 12, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#1f2937';
+                    ctx.beginPath();
+                    ctx.moveTo(-26, -10 - runY);
+                    ctx.lineTo(-39, -5 - runY);
+                    ctx.lineTo(-26, -1 - runY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#1f2937';
+                    ctx.beginPath();
+                    ctx.moveTo(-22, -16 - runY);
+                    ctx.lineTo(-19, -27 - runY);
+                    ctx.lineTo(-14, -16 - runY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(-24, -10 - runY, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawCollectibles() {
+            const scale = Math.max(0.55, Math.min(1.15, laneHeight / 95));
+
+            collectibles.forEach(item => {
+                const bobY = Math.sin(item.bobPhase) * 6;
+                ctx.save();
+                ctx.translate(item.x, item.y + bobY);
+                ctx.scale(scale, scale);
+
+                if (item.type === 'coin') {
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fef9c3';
+                    ctx.beginPath();
+                    ctx.arc(-3, -3, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (item.type === 'star') {
+                    const glowPulse = 1 + Math.sin(performance.now() * 0.01) * 0.1;
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.42)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26 * glowPulse, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        const outerAngle = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+                        const innerAngle = outerAngle + Math.PI / 5;
+                        const ox = Math.cos(outerAngle) * 18;
+                        const oy = Math.sin(outerAngle) * 18;
+                        const ix = Math.cos(innerAngle) * 8;
+                        const iy = Math.sin(innerAngle) * 8;
+                        if (i === 0) ctx.moveTo(ox, oy);
+                        else ctx.lineTo(ox, oy);
+                        ctx.lineTo(ix, iy);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (item.type === 'heal') {
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Vẽ trái tim hồi máu rực rỡ
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 14);
+                    ctx.bezierCurveTo(-22, 0, -18, -18, 0, -6);
+                    ctx.bezierCurveTo(18, -18, 22, 0, 0, 14);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Dấu thập trắng nổi bật
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(-2.5, -5, 5, 11);
+                    ctx.fillRect(-5.5, -2, 11, 5);
+                } else {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 25, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.rotate(-0.4);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 20, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-22, 0);
+                    ctx.lineTo(18, 0);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawParticlesAndText() {
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            fireworks.forEach(fw => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, Math.min(1, fw.life));
+                ctx.fillStyle = fw.color;
+                ctx.beginPath();
+                ctx.arc(fw.x, fw.y, fw.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+                ctx.font = '800 20px "Baloo 2", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#451a03';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function render() {
+            ctx.save();
+            if (screenShake > 0) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            drawBackground();
+            drawCollectibles();
+            drawObstacles();
+            drawPlayer();
+            drawParticlesAndText();
+
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * VÒNG LẶP CHÍNH CỦA TRÒ CHƠI (GAME LOOP)
+         * ============================================================================
+         */
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(resizeCanvas, 120);
+        });
+
+        window.onload = function () {
+            resizeCanvas();
+            initEnvironment();
+            player.lane = 1;
+            player.y = getLaneCenterY(1);
+            player.targetY = player.y;
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
