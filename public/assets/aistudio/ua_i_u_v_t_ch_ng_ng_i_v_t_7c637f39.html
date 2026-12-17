@@ -145,6 +145,10 @@
                     <div class="w-full h-3 sm:h-3.5 bg-slate-200 rounded-full overflow-hidden border border-slate-300">
                         <div id="hp-bar" class="h-full w-full bg-gradient-to-r from-emerald-500 to-lime-500 transition-all duration-100"></div>
                     </div>
+                    <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-extrabold pt-0.5 border-t border-rose-100">
+                        <span class="text-amber-800">🛡️ Mạng:</span>
+                        <span id="lives-display" class="tracking-tight leading-none" aria-label="Số mạng còn lại">❤️❤️❤️</span>
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <div class="bg-amber-900/85 backdrop-blur-sm text-amber-100 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold shadow flex items-center gap-1">
@@ -232,7 +236,7 @@
                     🦤 ĐUA ĐÀ ĐIỂU<br><span class="text-orange-600">VƯỢT CHƯỚNG NGẠI VẬT</span>
                 </h1>
                 <p class="text-xs sm:text-sm text-amber-800 font-semibold mb-3">
-                    Tuyệt đối né mọi chướng ngại vật (chạm 1 lần phải chơi lại!), ăn sao &amp; lông vũ để giải đủ 24 câu Ngữ văn 6!
+                    Khéo léo né chướng ngại vật (có 3 mạng chơi), ăn sao &amp; lông vũ để giải đủ 24 câu Ngữ văn 6!
                 </p>
 
                 <!-- Nhập tên & lớp học sinh để lưu Bảng xếp hạng và Google Drive -->
@@ -266,9 +270,9 @@
                 <!-- Luật chơi & Cơ chế nâng cao ngắn gọn -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left mb-3">
                     <div class="bg-white/90 rounded-2xl p-2.5 border-2 border-amber-200">
-                        <div class="font-extrabold text-amber-900 text-xs sm:text-sm mb-0.5">💥 Né Vật Cản (1 Lần = Chơi Lại)</div>
+                        <div class="font-extrabold text-amber-900 text-xs sm:text-sm mb-0.5">🛡️ Né Vật Cản (3 Mạng)</div>
                         <p class="text-xs text-slate-700 leading-snug">
-                            • Va chạm chướng ngại vật <b>dù chỉ 1 lần</b> sẽ thua ngay và buộc phải chơi lại!<br>
+                            • Em có <b>3 mạng</b>: mỗi lần va chạm chướng ngại vật trừ <b>1 mạng</b>, hết 3 mạng mới thua!<br>
                             • Ăn <b>⭐ Sao / 🪶 Lông vũ</b> để giải đủ <b>24/24 câu</b> mở cổng Đích!
                         </p>
                     </div>
@@ -1183,6 +1187,7 @@
         const hpBox = document.getElementById('hp-box');
         const hpBar = document.getElementById('hp-bar');
         const hpText = document.getElementById('hp-text');
+        const livesDisplay = document.getElementById('lives-display');
         const scoreDisplay = document.getElementById('score-display');
         const timerBox = document.getElementById('timer-box');
         const timerDisplay = document.getElementById('timer-display');
@@ -1309,8 +1314,9 @@
         let trackTop = 0;
         let trackBottom = 0;
         let laneHeight = 0;
-        // Nhân vật chính: Học sinh cưỡi đà điểu (Cột máu tối đa 100%, giảm dần khi chạy)
+        // Nhân vật chính: Học sinh cưỡi đà điểu (Cột máu tối đa 100%, 3 mạng vượt chướng ngại vật)
         const HP_DRAIN_BASE = 3.0;
+        const MAX_LIVES = 3;
         const player = {
             lane: 1,
             targetY: 0,
@@ -1319,6 +1325,8 @@
             x: 0,
             hp: 100,
             maxHp: 100,
+            lives: MAX_LIVES,
+            maxLives: MAX_LIVES,
             invincibleTimer: 0,
             shieldTimer: 0,
             turboTimer: 0,
@@ -1920,6 +1928,7 @@
             player.xRatio = width < 640 ? 0.22 : 0.18;
             player.x = width * player.xRatio;
             player.hp = player.maxHp;
+            player.lives = MAX_LIVES;
             player.invincibleTimer = 0;
             player.shieldTimer = 0;
             player.turboTimer = 0;
@@ -2014,8 +2023,8 @@
                 gameoverEmoji.textContent = reason === 'TIME_UP' ? '⏰' : (reason === 'OBSTACLE_CRASH' ? '💥' : '💔');
                 gameoverTitle.className = 'text-lg sm:text-2xl font-extrabold text-orange-600 leading-tight';
                 if (reason === 'OBSTACLE_CRASH') {
-                    gameoverTitle.textContent = 'VA CHẠM CHƯỚNG NGẠI VẬT!';
-                    encouragementText.textContent = 'Chạm vật cản 1 lần phải chơi lại từ đầu! Hãy thử lại thật khéo nhé!';
+                    gameoverTitle.textContent = 'ĐÃ HẾT 3 MẠNG!';
+                    encouragementText.textContent = 'Em đã hết cả 3 mạng vì va chạm chướng ngại vật! Hãy thử lại thật khéo nhé!';
                 } else if (reason === 'TIME_UP') {
                     gameoverTitle.textContent = 'HẾT THỜI GIAN VỀ ĐÍCH!';
                     encouragementText.textContent = `${playerName || 'Em'} đã hoàn thành ${quizStats.total}/${TOTAL_REQUIRED_QUESTIONS} câu hỏi. Hãy ăn nhiều sao và lông vũ hơn để đủ 24 câu nhé!`;
@@ -2119,6 +2128,8 @@
             const hpPct = Math.max(0, Math.ceil(player.hp));
             hpText.textContent = `${hpPct}%`;
             hpBar.style.width = `${hpRatio * 100}%`;
+            const safeLives = Math.max(0, Math.min(MAX_LIVES, player.lives));
+            livesDisplay.textContent = '❤️'.repeat(safeLives) + '🤍'.repeat(MAX_LIVES - safeLives);
             if (hpRatio > 0.6) {
                 hpBox.className = 'bg-white/95 backdrop-blur-sm border-2 border-rose-400 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex flex-col gap-1 min-w-[145px] sm:min-w-[185px]';
                 hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-lime-500 transition-all duration-100';
@@ -2589,7 +2600,7 @@
             const hitBoxW = laneHeight * 0.44;
             const hitBoxH = laneHeight * 0.32;
 
-            // Kiểm tra va chạm với chướng ngại vật: chỉ cần va chạm 1 lần là thua ngay & buộc chơi lại!
+            // Kiểm tra va chạm với chướng ngại vật: có 3 mạng, hết 3 mạng mới dừng chơi!
             for (let i = obstacles.length - 1; i >= 0; i--) {
                 const obs = obstacles[i];
                 obs.x -= currentSpeed * obs.speedMult * dt;
@@ -2606,13 +2617,34 @@
                     const dy = Math.abs(obs.y - player.y);
 
                     if (dx < (hitBoxW * 0.5 + obsHalfW) && dy < hitBoxH) {
+                        if (player.shieldTimer > 0) {
+                            obstacles.splice(i, 1);
+                            sound.playCollect(true);
+                            spawnSparkles(player.x, player.y, '#38bdf8', 16);
+                            addFloatingText(player.x, player.y - 25, 'Khiên chặn! 🛡️', '#7dd3fc');
+                            continue;
+                        }
+                        if (player.invincibleTimer > 0) {
+                            continue;
+                        }
+
+                        obstacles.splice(i, 1);
+                        player.lives = Math.max(0, player.lives - 1);
                         sound.playHit();
                         screenShake = 16;
                         spawnSparkles(player.x, player.y, '#ef4444', 24);
-                        addFloatingText(player.x, player.y - 25, 'Va chạm! 💥', '#fca5a5');
+
+                        if (player.lives <= 0) {
+                            addFloatingText(player.x, player.y - 25, 'Hết 3 mạng! 💥', '#fca5a5');
+                            updateHUD();
+                            triggerGameOver('OBSTACLE_CRASH');
+                            return;
+                        }
+
+                        player.invincibleTimer = 1.6;
+                        addFloatingText(player.x, player.y - 25, `-1 Mạng! Còn ${player.lives}/3 ❤️`, '#fca5a5');
                         updateHUD();
-                        triggerGameOver('OBSTACLE_CRASH');
-                        return;
+                        continue;
                     }
                 }
 
